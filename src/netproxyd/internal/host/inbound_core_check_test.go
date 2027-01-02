@@ -442,30 +442,36 @@ func assertTargetCoreRuntime(t *testing.T, options Options, prepared PrepareResu
 	if err := json.Unmarshal(targetCoreRead(t, prepared.Config), &runtime); err != nil {
 		t.Fatal(err)
 	}
-	if len(runtime.Inbounds) != 2 || !bytes.Contains(runtime.Inbounds[0], []byte("user-mixed")) {
-		t.Fatalf("应保留用户入站并追加一个受管入站: %+v", runtime)
+	config, err := inbound.LoadFor(options.InboundConfig, options.Platform)
+	if err != nil {
+		t.Fatal(err)
 	}
-	managed := runtime.Inbounds[1]
-	var identity struct {
+	type identity struct {
 		Type string `json:"type"`
 		Tag  string `json:"tag"`
 	}
-	if err := json.Unmarshal(managed, &identity); err != nil {
-		t.Fatal(err)
+	want := []identity{{"mixed", "user-mixed"}, {backend, inbound.Tag}}
+	if config.MixedEnabled() {
+		want = append(want, identity{"mixed", inbound.MixedTag})
 	}
-	if identity.Type != backend || identity.Tag != inbound.Tag {
-		t.Fatalf("受管入站身份不符: %+v", identity)
+	if len(runtime.Inbounds) != len(want) {
+		t.Fatalf("入站数量不符: got %d, want %d", len(runtime.Inbounds), len(want))
 	}
-	if backend == "tun" {
-		config, err := inbound.LoadFor(options.InboundConfig, options.Platform)
-		if err != nil {
+	for i, raw := range runtime.Inbounds {
+		var got identity
+		if err := json.Unmarshal(raw, &got); err != nil {
 			t.Fatal(err)
 		}
+		if got != want[i] {
+			t.Fatalf("入站 %d 身份不符: got %+v, want %+v", i, got, want[i])
+		}
+	}
+	if backend == "tun" {
 		template, err := config.TUNOptions()
 		if err != nil {
 			t.Fatal(err)
 		}
-		config.TUN = managed
+		config.TUN = runtime.Inbounds[1]
 		generated, err := config.TUNOptions()
 		if err != nil {
 			t.Fatal(err)
