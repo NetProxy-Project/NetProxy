@@ -145,6 +145,7 @@ internal fun SettingsList(
     actions: @Composable () -> Unit = {}, tabs: @Composable () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     bottomBar: Dp = 0.dp,
+    topPadding: Dp = 0.dp,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: LazyListScope.() -> Unit,
 ) {
@@ -175,7 +176,7 @@ internal fun SettingsList(
                     .appBarOverscroll(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .padding(horizontal = 12.dp),
-                contentPadding = innerPadding.pageListPadding(bottomBar),
+                contentPadding = innerPadding.pageListPadding(bottomBar, top = topPadding),
                 verticalArrangement = verticalArrangement,
                 overscrollEffect = null,
                 content = content,

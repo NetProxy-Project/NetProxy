@@ -213,7 +213,10 @@ internal fun RoutingRuleEditorSheet(
                         add(CardItem("target") {
                             AppDropdown(
                                 title = stringResource(Res.string.routing_type),
-                                items = RuleTarget.entries.map { stringResource(it.title()) },
+                                items = RuleTarget.entries.map {
+                                    stringResource(if (it == RuleTarget.Policy && state.file.chains.isNotEmpty())
+                                        Res.string.chain_target else it.title())
+                                },
                                 selectedIndex = draft.target.ordinal,
                                 enabled = enabled,
                                 onSelectedIndexChange = { viewModel.selectTarget(RuleTarget.entries[it]) },
@@ -228,7 +231,7 @@ internal fun RoutingRuleEditorSheet(
                                 else -> {
                                     val selected = state.policyTargets.indexOf(draft.policyTag)
                                     AppDropdown(
-                                        title = stringResource(Res.string.routing_policy_group),
+                                        title = stringResource(if (state.file.chains.isEmpty()) Res.string.routing_policy_group else Res.string.chain_target),
                                         items = listOf(draft.policyTag?.takeIf { selected < 0 }
                                             ?: stringResource(Res.string.routing_policy_choose)) + state.policyTargets,
                                         selectedIndex = selected + 1,

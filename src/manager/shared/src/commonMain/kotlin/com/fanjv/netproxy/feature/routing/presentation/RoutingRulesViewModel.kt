@@ -53,10 +53,11 @@ data class RuleFileState(
     val requiresReload: Boolean = false,
     val invalidDocument: Boolean = false,
     val error: String = "",
+    val chains: List<String> = emptyList(),
 ) {
     val policyTargets = (document?.root?.get("outbounds") as? JsonArray).orEmpty()
         .filterIsInstance<JsonObject>().filter { it.text("type") in policyGroupTypes }
-        .map { it.text("tag") }.filter(String::isNotBlank).distinct()
+        .map { it.text("tag") }.filter(String::isNotBlank).distinct() + chains
     val rules = document?.let { doc ->
         doc.editableIndices.map { RuleIdentity(RuleTarget.from(doc.rules[it].policyRule()!!.first), it) }
     }.orEmpty()
@@ -221,7 +222,8 @@ class RoutingRulesViewModel(
                 null
             }
         }
-        RuleFileState(document, snapshot.revision, requiresReload = document == null, invalidDocument = document == null)
+        RuleFileState(document, snapshot.revision, requiresReload = document == null, invalidDocument = document == null,
+            chains = snapshot.chainDependencies.keys.toList())
     } catch (error: Exception) {
         if (error is CancellationException) throw error
         fallback.copy(requiresReload = true, error = error.userMessage())
@@ -330,7 +332,7 @@ class RoutingRulesViewModel(
                 mutableState.update { it.copy(
                     isSaving = false, draft = if (it.editor != null) it.draft else null, deleting = null,
                     inputError = null, editor = it.editor?.copy(visible = false),
-                    file = RuleFileState(document, revision)) }
+                    file = RuleFileState(document, revision, chains = file.chains)) }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 val unchanged = if ((error as? ModuleApiException)?.resultCode == "config.conflict") false else try {

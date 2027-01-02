@@ -23,11 +23,12 @@ import (
 )
 
 type HostConfig struct {
-	AutoStart               bool       `json:"auto_start"`
-	TrafficStatistics       bool       `json:"traffic_statistics"`
-	LastTailscaleControlURL string     `json:"last_tailscale_control_url,omitempty"`
-	API                     APIConfig  `json:"api"`
-	WiFi                    WiFiPolicy `json:"wifi"`
+	ProxyChains             []ProxyChain `json:"proxy_chains,omitempty"`
+	AutoStart               bool         `json:"auto_start"`
+	TrafficStatistics       bool         `json:"traffic_statistics"`
+	LastTailscaleControlURL string       `json:"last_tailscale_control_url,omitempty"`
+	API                     APIConfig    `json:"api"`
+	WiFi                    WiFiPolicy   `json:"wifi"`
 }
 
 type APIConfig struct {
@@ -177,6 +178,9 @@ func ParseModule(content []byte) (HostConfig, error) {
 }
 
 func (config HostConfig) validate() error {
+	if err := ValidateChains(config.ProxyChains); err != nil {
+		return err
+	}
 	if !ValidTailscaleControlURL(config.LastTailscaleControlURL) {
 		return errors.New("Tailscale 控制服务器应为 HTTPS 地址")
 	}

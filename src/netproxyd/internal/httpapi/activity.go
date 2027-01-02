@@ -19,7 +19,11 @@ import (
 func (s *Server) registerActivity() {
 	config, err := moduleconfig.LoadModule(s.options.HostConfig)
 	s.activity = activity.New(paths.New(s.options.Home).UsageDB(), err == nil && config.TrafficStatistics, s.activityClient)
-	s.options.SetTrafficStatistics = s.activity.SetEnabled
+	s.options.SetActivityConfig = func(module moduleconfig.HostConfig) {
+		s.activity.SetChains(module.ProxyChains)
+		s.activity.SetEnabled(module.TrafficStatistics)
+	}
+	s.activity.SetChains(config.ProxyChains)
 	s.route("GET /api/v1/connections", resourceReadTimeout, true, func(_ context.Context, r *http.Request) (contract.Result, error) {
 		if _, err := resourceQuery(r); err != nil {
 			return contract.Result{}, err

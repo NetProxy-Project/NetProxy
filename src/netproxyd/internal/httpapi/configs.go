@@ -3,8 +3,10 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"os"
 	"strings"
 
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/contract"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/host"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
@@ -28,7 +30,17 @@ func (s *Server) readSections(_ context.Context, r *http.Request) (contract.Resu
 		return contract.Result{}, invalid("主配置分区无效或重复")
 	}
 	data, err := host.ReadSections(s.options, names)
-	return contract.Success("config.sections", "主配置分区", data), err
+	if err != nil {
+		return contract.Result{}, err
+	}
+	result := make(map[string]configView, len(data))
+	for name, snapshot := range data {
+		result[name], err = s.configView(snapshot)
+		if err != nil {
+			return contract.Result{}, err
+		}
+	}
+	return contract.Success("config.sections", "主配置分区", result), nil
 }
 
 func (s *Server) configTarget(r *http.Request) (string, error) {
@@ -52,7 +64,44 @@ func (s *Server) readConfig(_ context.Context, r *http.Request) (contract.Result
 		return contract.Result{}, err
 	}
 	data, err := host.ReadConfig(s.options, target)
-	return contract.Success("config.read", "配置内容", data), err
+	if err != nil {
+		return contract.Result{}, err
+	}
+	view, err := s.configView(data)
+	return contract.Success("config.read", "配置内容", view), err
+}
+
+// Keep the native content and revision intact; editors need only the dependency
+// edges to offer chain targets without a second read of the module configuration.
+type configView struct {
+	Target   string              `json:"target"`
+	Content  string              `json:"content"`
+	Revision string              `json:"revision"`
+	Chains   map[string][]string `json:"chain_dependencies,omitempty"`
+}
+
+func (s *Server) configView(data map[string]string) (configView, error) {
+	v := configView{Target: data["target"], Content: data["content"], Revision: data["revision"]}
+	if v.Target != "singbox/outbounds" && v.Target != "singbox/config.json" {
+		return v, nil
+	}
+	module, err := moduleconfig.LoadModule(s.options.HostConfig)
+	if err != nil && !os.IsNotExist(err) {
+		return v, err
+	}
+	if len(module.ProxyChains) > 0 {
+		v.Chains = make(map[string][]string, len(module.ProxyChains))
+		for _, chain := range module.ProxyChains {
+			deps := []string{}
+			for _, hop := range chain.Hops {
+				if hop.Resource == "" {
+					deps = append(deps, hop.Tag)
+				}
+			}
+			v.Chains[chain.Tag] = deps
+		}
+	}
+	return v, nil
 }
 
 func (s *Server) saveConfig(ctx context.Context, r *http.Request) (contract.Result, error) {

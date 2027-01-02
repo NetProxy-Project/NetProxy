@@ -67,6 +67,7 @@ import com.fanjv.netproxy.feature.activity.presentation.UsageScreen
 import com.fanjv.netproxy.feature.logs.presentation.LogsScreen
 import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorScreen
+import com.fanjv.netproxy.feature.proxy.presentation.ChainScreen
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyScreen
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesScreen
 import com.fanjv.netproxy.feature.settings.presentation.AdvancedSettingsScreen
@@ -179,6 +180,14 @@ fun NetProxyApp(
                                 CompositionLocalProvider(LocalPrimaryTitleAlpha provides titleAlpha) {
                                     ManagerPageFrame(primary = true) {
                                         ManagerHome(models, nodes, pages, pager, preferences, filePicker, remote, keepActiveInBackground, openConnection)
+                                    }
+                                }
+                            }
+                            entry<Route.ProxyChains> { route ->
+                                HostPage(Res.string.activity_chain, openConnection, back) {
+                                    val model = viewModel { models.chains(route.seed) }
+                                    EditRoute(navigator, route, busy = { model.state.value.saving }) { close ->
+                                        ChainScreen(model, close)
                                     }
                                 }
                             }

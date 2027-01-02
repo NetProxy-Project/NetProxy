@@ -1,0 +1,24 @@
+<resources>
+    <string name="chain_add">Создать цепочку</string>
+    <string name="chain_edit">Изменить цепочку</string>
+    <string name="chain_name">Название цепочки</string>
+    <string name="chain_auto_name">Название (необязательно)</string>
+    <string name="chain_invalid">Название занято или содержит /</string>
+    <string name="chain_empty">Нет цепочек прокси</string>
+    <string name="chain_hint">Нажмите +, чтобы соединить два или более узлов.</string>
+    <string name="chain_entry">Вход</string>
+    <string name="chain_relay">Промежуточный узел</string>
+    <string name="chain_exit">Выход</string>
+    <string name="chain_step">Добавить узел</string>
+    <string name="chain_sequence">Порядок узлов</string>
+    <string name="chain_order">Перетаскивайте стрелки для изменения порядка. Трафик идёт сверху вниз.</string>
+    <string name="chain_copy">Создать копию</string>
+    <string name="chain_delete">Удалить цепочку?</string>
+    <string name="chain_missing">Узел недоступен. Выберите другой.</string>
+    <string name="chain_up">Выше</string>
+    <string name="chain_down">Ниже</string>
+    <string name="chain_pick">Выберите узел</string>
+    <string name="chain_search">Поиск узлов, ресурсов и протоколов</string>
+    <string name="chain_blocked">Недоступно</string>
+    <string name="chain_target">Группа или цепочка</string>
+</resources>

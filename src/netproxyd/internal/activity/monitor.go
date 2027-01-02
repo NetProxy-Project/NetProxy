@@ -9,10 +9,12 @@ import (
 	"sync"
 	"time"
 
+	cfg "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi"
 )
 
 type Monitor struct {
+	chains   map[string][]string
 	Connect  func(context.Context) (*serviceapi.Client, error)
 	mu       sync.Mutex
 	watchers int
@@ -57,6 +59,36 @@ func (m *Monitor) SetEnabled(enabled bool) {
 		m.cache = nil
 		m.since = time.Now().UnixMilli()
 		m.signal()
+	}
+}
+
+// The core reports group selection but not dialer detours. Keep the configured
+// path on each new connection, so later edits never rewrite closed connections.
+func (m *Monitor) SetChains(chains []cfg.ProxyChain) {
+	paths := make(map[string][]string, len(chains))
+	for _, chain := range chains {
+		for _, hop := range chain.Hops {
+			paths[chain.Tag] = append(paths[chain.Tag], hop.Tag)
+		}
+	}
+	m.mu.Lock()
+	m.chains = paths
+	m.mu.Unlock()
+}
+
+func (m *Monitor) annotateChain(c *serviceapi.Connection) {
+	if len(m.chains) == 0 {
+		return
+	}
+	if strings.HasPrefix(c.Outbound, cfg.ChainPrefix) && len(c.Chain) > 1 {
+		// A generated URLTest/LoadBalance exit reports its private selected member.
+		if path := m.chains[c.Chain[1]]; len(path) > 0 {
+			c.Outbound = c.Chain[1]
+			c.Chain = c.Chain[1:]
+		}
+	}
+	if path := m.chains[c.Outbound]; len(path) > 0 {
+		c.ProxyHops = path
 	}
 }
 
@@ -218,6 +250,9 @@ func (m *Monitor) consume(reset bool, events []serviceapi.ConnectionEvent) {
 	}
 	for _, event := range events {
 		c := event.Detail
+		if c != nil {
+			m.annotateChain(c)
+		}
 		if event.Kind == 1 {
 			current := m.active[event.ID]
 			if current == nil || (event.Up == 0 && event.Down == 0 && current.UpRate == 0 && current.DownRate == 0) {

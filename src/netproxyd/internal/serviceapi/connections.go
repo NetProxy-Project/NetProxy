@@ -21,6 +21,7 @@ type Connection struct {
 	Outbound    string   `json:"outbound"`
 	Type        string   `json:"outbound_type"`
 	Chain       []string `json:"chain"`
+	ProxyHops   []string `json:"proxy_hops,omitempty"`
 	UpRate      int64    `json:"upload_rate"`
 	DownRate    int64    `json:"download_rate"`
 	Start       int64    `json:"started_at_ms"`

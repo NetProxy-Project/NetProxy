@@ -12,4 +12,8 @@ data class ManagedConfigDocument(
 )
 
 @Serializable
-data class ConfigSnapshot(val content: String, val revision: String)
+data class ConfigSnapshot(
+    val content: String,
+    val revision: String,
+    @kotlinx.serialization.SerialName("chain_dependencies") val chainDependencies: Map<String, List<String>> = emptyMap(),
+)

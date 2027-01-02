@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/serviceapi"
 )
 
@@ -111,6 +112,17 @@ func ResolveConfiguredPolicyGroups(ctx context.Context, options Options, content
 		Include   string   `json:"include"`
 		Exclude   string   `json:"exclude"`
 	}
+	var chains []moduleconfig.ProxyChain
+	if options.HostConfig != "" {
+		module, err := moduleconfig.LoadModule(options.HostConfig)
+		if err != nil && !os.IsNotExist(err) {
+			return result, err
+		}
+		chains = module.ProxyChains
+		for _, chain := range chains {
+			types[chain.Tag] = "chain"
+		}
+	}
 	var groupConfigs []definitionMembers
 	wanted := make(map[string]bool)
 	useAll := false
@@ -121,6 +133,9 @@ func ResolveConfiguredPolicyGroups(ctx context.Context, options Options, content
 		var group definitionMembers
 		if err := json.Unmarshal(document.Outbounds[index], &group); err != nil {
 			return result, policyError("config_invalid", "无法读取原生策略组成员")
+		}
+		if group.Tag == "Proxy" && group.Type == "selector" {
+			group.Outbounds = moduleconfig.AppendChains(group.Outbounds, chains)
 		}
 		groupConfigs = append(groupConfigs, group)
 		useAll = useAll || group.UseAll

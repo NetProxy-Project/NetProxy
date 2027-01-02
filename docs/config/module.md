@@ -2,7 +2,7 @@
 
 先选对配置，再改参数。以下路径都相对于[各平台的数据目录](/guide/maintenance#安装位置和用户数据)，不是安装程序所在目录。
 
-- `config/netproxy.json`：全局偏好。在「服务与更新」改自启和管理 API；在「网络匹配」改 Wi-Fi 策略；在「流量统计」改记录开关。
+- `config/netproxy.json`：全局偏好。在「服务与更新」改自启和管理 API；在「网络匹配」改 Wi-Fi 策略；在「流量统计」改记录开关；在「代理」管理[代理链](/config/policy-groups#代理链)。
 - [config/singbox/inbound.json](/config/inbound)：在「入站设置」改入站后端、接管范围和应用名单。
 - [config/singbox/config.json](/config/singbox)：在「内核配置」改 DNS、路由、出站和内核 API。「代理规则」和策略组编辑器修改的也是这份文件。
 - `data/catalog/`：在「资源」管理节点和订阅。
@@ -10,6 +10,8 @@
 `runtime/config.json` 是运行时生成物，只用来核对结果，不要直接编辑。
 
 ## netproxy.json
+
+可选的 `proxy_chains` 只记录链名和各跳引用，不保存节点凭据。服务在生成运行配置时展开链路，不改写源节点。
 
 以下为全新安装的默认值。更新保留的文件不一定与示例相同。
 

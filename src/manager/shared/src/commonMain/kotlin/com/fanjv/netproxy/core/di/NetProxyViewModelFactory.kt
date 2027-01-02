@@ -25,6 +25,7 @@ import com.fanjv.netproxy.feature.logs.data.ModuleLogRepository
 import com.fanjv.netproxy.feature.logs.presentation.LogsViewModel
 import com.fanjv.netproxy.feature.proxy.data.PolicyRepository
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorViewModel
+import com.fanjv.netproxy.feature.proxy.presentation.ChainViewModel
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyViewModel
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesViewModel
 import com.fanjv.netproxy.feature.settings.presentation.TailscaleViewModel
@@ -53,6 +54,7 @@ class NetProxyViewModelFactory(
     internal fun dashboard() = CatalogDashboardViewModel(service)
     internal fun nodes() = CatalogNodesViewModel(nodes)
     internal fun policy() = PolicyViewModel(policy)
+    internal fun chains(seed: String?) = ChainViewModel(policy, seed)
     internal fun policyEditor() = PolicyGroupEditorViewModel(policy)
     internal fun subscriptions() = SubscriptionsViewModel(subscriptions)
     internal fun details() = SubscriptionDetailsViewModel(subscriptions, nodes)

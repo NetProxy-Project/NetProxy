@@ -28,16 +28,21 @@ internal data class Connection(
     val download: Long,
     @SerialName("upload_rate") val uploadRate: Long,
     @SerialName("download_rate") val downloadRate: Long,
+    @SerialName("proxy_hops") val proxyHops: List<String> = emptyList(),
 ) {
     val target get() = domain.ifBlank { destination }
     // 内核从最终出站开始记录，详情按请求实际经过的顺序展示。
-    val routeChain get() = if (chain.size > 1) chain.asReversed().joinToString(" → ") else ""
+    val routeChain get() = when {
+        proxyHops.isNotEmpty() -> proxyHops.joinToString(" → ")
+        chain.size > 1 -> chain.asReversed().joinToString(" → ")
+        else -> ""
+    }
     fun matches(query: String) = query.isBlank() ||
         domain.contains(query, true) || destination.contains(query, true) || source.contains(query, true) ||
         app.contains(query, true) || network.contains(query, true) || protocol.contains(query, true) ||
         inbound.contains(query, true) || rule.contains(query, true) || outbound.contains(query, true) ||
         outboundType.contains(query, true) ||
-        chain.indices.any { chain[it].contains(query, true) }
+        chain.indices.any { chain[it].contains(query, true) } || proxyHops.any { it.contains(query, true) }
 }
 
 @Serializable

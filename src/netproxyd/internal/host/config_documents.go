@@ -31,7 +31,7 @@ var configSections = []string{
 }
 
 func configSection(target string) string {
-	if section, found := strings.CutPrefix(target, "netproxy/"); found && (section == "api" || section == "wifi" || section == "auto_start" || section == "traffic_statistics" || section == "last_tailscale_control_url") {
+	if section, found := strings.CutPrefix(target, "netproxy/"); found && (section == "api" || section == "wifi" || section == "auto_start" || section == "traffic_statistics" || section == "proxy_chains" || section == "last_tailscale_control_url") {
 		return section
 	}
 	if section, found := strings.CutPrefix(target, "inbound/"); found && (section == "mixed" || section == "backend" || section == "root_policy" || section == "app" || section == "ebpf" || section == "tun") {
@@ -181,7 +181,7 @@ func ResolveConfig(options Options, target string) (string, error) {
 		}
 	}
 	switch target {
-	case "netproxy", "netproxy/api", "netproxy/wifi", "netproxy/auto_start", "netproxy/traffic_statistics", "netproxy/last_tailscale_control_url":
+	case "netproxy", "netproxy/api", "netproxy/wifi", "netproxy/auto_start", "netproxy/traffic_statistics", "netproxy/last_tailscale_control_url", "netproxy/proxy_chains":
 		return options.HostConfig, nil
 	case "inbound", "inbound/mixed", "inbound/backend", "inbound/root_policy", "inbound/app", "inbound/ebpf", "inbound/tun":
 		return options.InboundConfig, nil

@@ -6,6 +6,9 @@ import com.fanjv.netproxy.core.config.ConfigRepository
 import com.fanjv.netproxy.core.config.parsePolicySection
 import com.fanjv.netproxy.core.config.policyGroupTypes
 import com.fanjv.netproxy.core.config.text
+import com.fanjv.netproxy.feature.catalog.model.CatalogNodeGroup
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
@@ -71,10 +74,11 @@ internal fun PolicySnapshot.withRuntime(runtime: PolicySnapshot?, previous: Poli
                 val active = live.items.getOrNull(index)?.takeIf { it.tag == member.tag } ?: members[member.tag]
                 if (active != null && active.tag == live.selected) selected = active.tag
                 val delay = if (active != null && active.supportsDelay) active.delay.coerceAtLeast(0) else 0
+                val available = active != null && !(member.type == "chain" && active.type == "block")
                 val last = old.items[index]
-                if (last.delay != delay || last.runtimeAvailable != (active != null)) {
+                if (last.delay != delay || last.runtimeAvailable != available) {
                     val items = changed ?: old.items.toMutableList().also { changed = it }
-                    items[index] = member.copy(delay = delay, runtimeAvailable = active != null)
+                    items[index] = member.copy(delay = delay, runtimeAvailable = available)
                 }
             }
             if (changed == null && old.selectable == live.selectable && old.selected == selected) old
@@ -101,16 +105,32 @@ class PolicyRepository(
         val sections = config.readSections("outbounds", "endpoints", "providers")
         fun section(name: String) = parsePolicySection(sections.getValue(name).content, name)
         val outbounds = section("outbounds")
+        val chains = sections.getValue("outbounds").chainDependencies
         val endpointItems = section("endpoints")
         val nativeProviders = section("providers").map { it.text("tag") }
         PolicyGroupDocument(
             outbounds, sections.getValue("outbounds").revision, tag,
-            (outbounds + endpointItems).map { it.text("tag") }.filter(String::isNotBlank).distinct(),
+            ((outbounds + endpointItems).map { it.text("tag") } + chains.keys).filter(String::isNotBlank).distinct(),
             (nativeProviders + catalog.await().filter { it.nodeCount > 0 }.map { it.runtimeTag })
                 .filter(String::isNotBlank).distinct(),
             endpoints = endpointItems,
+            chainDependencies = chains,
         )
     }
+
+    internal suspend fun chainDocument(): ChainDocument = coroutineScope {
+        val snapshot = async { config.readSnapshot(CHAINS) }
+        val nodes = client.read<List<CatalogNodeGroup>>("/nodes")
+        val document = groupDocument(null, nodes.map { it.group })
+        val section = snapshot.await()
+        ChainDocument(section.revision, Json.decodeFromString<ChainSection>(section.content).entries,
+            hopChoices(document, nodes), (document.memberTags + document.providerChoices + "Compatible").toSet())
+    }
+
+    internal suspend fun saveChains(document: ChainDocument, entries: List<ProxyChain>): String =
+        config.apply(CHAINS, buildJsonObject {
+            put("proxy_chains", Json.encodeToJsonElement(entries))
+        }.toString(), document.revision)
 
     suspend fun saveGroup(document: PolicyGroupDocument, draft: PolicyGroupDraft) {
         config.apply("singbox/outbounds", document.updated(draft), document.revision)

@@ -42,7 +42,9 @@ Linux 支持 TUN 和 eBPF，Windows 只支持 TUN。三端均可通过 `GET /api
 
 ## 修改配置
 
-后台配置目标为 `netproxy`、`netproxy/api`、`netproxy/wifi`、`netproxy/auto_start`、`netproxy/traffic_statistics` 和 `netproxy/last_tailscale_control_url`。先读 `GET /configs` 取得目标，检查 editable。在保存前使用同一份 revision 校验。revision 是不透明字符串，不等于资源的数字修订号。
+后台配置目标为 `netproxy`、`netproxy/api`、`netproxy/wifi`、`netproxy/auto_start`、`netproxy/traffic_statistics`、`netproxy/proxy_chains` 和 `netproxy/last_tailscale_control_url`。先读 `GET /configs` 取得目标，检查 editable。在保存前使用同一份 revision 校验。revision 是不透明字符串，不等于资源的数字修订号。
+
+代理链分区内容示例：`{"proxy_chains":[{"tag":"Transit","hops":[{"tag":"Auto"},{"resource":"default","tag":"Tokyo"}]}]}`。按入口到出口排序，`resource` 是资源 ID，省略时按原生出站标签解析。未设置时读取为 `{}`，清空提交 `{"proxy_chains":[]}`。主配置与出站分区的可选 `chain_dependencies` 列出链名及其引用的原生出站标签，不属于原文。
 
 ```js
 async function request(path, method = 'GET', body) {

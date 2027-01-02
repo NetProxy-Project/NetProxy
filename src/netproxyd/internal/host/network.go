@@ -55,12 +55,16 @@ func syncConfiguredMode(ctx context.Context, options Options) (NetworkEvaluation
 }
 
 func configuredNetwork(ctx context.Context, options Options) (NetworkEvaluation, error) {
-	if options.networkEvaluation != nil {
-		return *options.networkEvaluation, nil
-	}
 	module, err := moduleconfig.LoadModule(options.HostConfig)
 	if err != nil {
 		return NetworkEvaluation{}, err
+	}
+	return configuredNetworkFor(ctx, options, module)
+}
+
+func configuredNetworkFor(ctx context.Context, options Options, module moduleconfig.HostConfig) (NetworkEvaluation, error) {
+	if options.networkEvaluation != nil {
+		return *options.networkEvaluation, nil
 	}
 	modes, err := moduleconfig.LoadModes(paths.SingBoxConfig(options.SingBoxDir))
 	if err != nil {

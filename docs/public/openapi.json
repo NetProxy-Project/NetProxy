@@ -4548,6 +4548,11 @@
       "Config": {
         "type": "object",
         "properties": {
+          "chain_dependencies": {
+            "type": "object",
+            "description": "代理链名称到原生出站依赖的映射，仅主配置与出站分区返回",
+            "additionalProperties": { "type": "array", "items": { "type": "string" } }
+          },
           "target": { "type": "string" },
           "content": {
             "type": "string",
@@ -4865,6 +4870,11 @@
           },
           "outbound_type": {
             "type": "string"
+          },
+          "proxy_hops": {
+            "type": "array",
+            "description": "代理链配置顺序，从入口到出口；组以组名显示",
+            "items": { "type": "string" }
           },
           "chain": {
             "type": "array",

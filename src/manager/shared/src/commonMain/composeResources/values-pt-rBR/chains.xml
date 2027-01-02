@@ -1,0 +1,24 @@
+<resources>
+    <string name="chain_add">Criar cadeia de proxies</string>
+    <string name="chain_edit">Editar cadeia de proxies</string>
+    <string name="chain_name">Nome da cadeia</string>
+    <string name="chain_auto_name">Nome (opcional)</string>
+    <string name="chain_invalid">Nome em uso ou contém /</string>
+    <string name="chain_empty">Nenhuma cadeia de proxies</string>
+    <string name="chain_hint">Toque em + para conectar dois ou mais nós em sequência.</string>
+    <string name="chain_entry">Entrada</string>
+    <string name="chain_relay">Intermediário</string>
+    <string name="chain_exit">Saída</string>
+    <string name="chain_step">Adicionar salto</string>
+    <string name="chain_sequence">Ordem dos nós</string>
+    <string name="chain_order">Arraste as setas para reordenar. O tráfego passa pelos nós de cima para baixo.</string>
+    <string name="chain_copy">Duplicar cadeia</string>
+    <string name="chain_delete">Excluir cadeia?</string>
+    <string name="chain_missing">Nó indisponível. Escolha outro.</string>
+    <string name="chain_up">Mover para cima</string>
+    <string name="chain_down">Mover para baixo</string>
+    <string name="chain_pick">Escolher nó</string>
+    <string name="chain_search">Buscar nós, recursos ou protocolos</string>
+    <string name="chain_blocked">Indisponível</string>
+    <string name="chain_target">Grupo ou cadeia</string>
+</resources>

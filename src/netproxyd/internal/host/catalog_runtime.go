@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
@@ -210,6 +211,18 @@ func validateCandidate(options Options, id string, document provider.Document, m
 		return err
 	}
 	members := provider.Tags(document)
+	if module, loadErr := moduleconfig.LoadModule(options.HostConfig); loadErr == nil {
+		for _, chain := range module.ProxyChains {
+			tags = append(tags, chain.Tag)
+			for _, hop := range chain.Hops {
+				if hop.Resource == id && !members[hop.Tag] && (metadata.Type == "local" || document.Outbounds == nil && document.Endpoints == nil) {
+					return &service.Error{Code: "catalog.provider_in_use", Message: fmt.Sprintf("代理链 %q 仍引用此节点，请先修改代理链", chain.Tag)}
+				}
+			}
+		}
+	} else if !os.IsNotExist(loadErr) {
+		return loadErr
+	}
 	if len(members) > 0 {
 		if conflict := validateTUNProvider(document); conflict != nil {
 			network, err := inbound.LoadFor(options.InboundConfig, options.Platform)
@@ -281,7 +294,11 @@ func validateProviderReferences(config map[string]jsontext.Value, outbounds []po
 			return blocked
 		}
 	}
-	// Native routes, DNS and dialers may refer to a qualified member directly.
+	return validateOutboundReferences(config, missing, blocked)
+}
+
+// Native routes, DNS and dialers may refer to an outbound directly.
+func validateOutboundReferences(config map[string]jsontext.Value, missing func(string) bool, blocked error) error {
 	var check func(any) bool
 	check = func(value any) bool {
 		switch value := value.(type) {
@@ -324,7 +341,7 @@ func (c *resourceChange) validate(document provider.Document, structureChanged b
 	if err := validateResourceCandidate(c.options, c.id, document); err != nil {
 		return err
 	}
-	if !structureChanged {
+	if !structureChanged && !usesChainResource(c.options, c.id) {
 		return nil
 	}
 	return c.begin()

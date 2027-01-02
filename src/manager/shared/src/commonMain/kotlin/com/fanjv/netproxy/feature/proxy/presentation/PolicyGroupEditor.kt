@@ -311,7 +311,7 @@ fun PolicyGroupEditorScreen(
 }
 
 @Composable
-private fun PolicyField(
+internal fun PolicyField(
     label: StringResource, value: String, enabled: Boolean, first: Boolean = false, onChange: (String) -> Unit,
 ) {
     TextField(

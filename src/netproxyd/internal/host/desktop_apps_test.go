@@ -34,7 +34,7 @@ func TestDesktopAppPolicy(t *testing.T) {
 				t.Fatal(err)
 			}
 			dest := filepath.Join(dir, "runtime.json")
-			if err := writeEffectiveConfig(t.Context(), "", dir, dest, built.Runtime, nil); err != nil {
+			if err := writeEffectiveConfig(t.Context(), "", dir, dest, built.Runtime, nil, chainPlan{}); err != nil {
 				t.Fatal(err)
 			}
 			raw, err := os.ReadFile(dest)

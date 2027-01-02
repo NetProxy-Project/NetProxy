@@ -60,6 +60,7 @@ import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.proxy.data.PolicyGroup
 import com.fanjv.netproxy.feature.proxy.data.PolicyMember
+import com.fanjv.netproxy.feature.proxy.data.chainProtocols
 import com.fanjv.netproxy.core.config.policyGroupTypes
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
@@ -126,6 +127,11 @@ fun PolicyScreen(
                                 DropdownItem(
                                     text = stringResource(Res.string.node_display_settings),
                                     onClick = { showDisplay = true },
+                                ),
+                                DropdownItem(
+                                    text = stringResource(Res.string.activity_chain),
+                                    enabled = !state.operating,
+                                    onClick = { navigator.push(Route.ProxyChains()) },
                                 ),
                                 DropdownItem(
                                     text = stringResource(Res.string.policy_manage_groups),
@@ -242,12 +248,19 @@ fun PolicyScreen(
                         }) { member ->
                             PolicyNodeCard(
                                 title = member.displayName,
-                                protocol = member.type.uppercase(),
+                                protocol = when {
+                                    member.type != "chain" -> member.type.uppercase()
+                                    state.live && !member.runtimeAvailable -> stringResource(Res.string.chain_blocked)
+                                    else -> stringResource(Res.string.activity_chain)
+                                },
                                 latency = state.latency(member),
                                 selected = state.selectedMember(group) == member.tag,
                                 enabled = state.canSelect(group, member),
                                 itemSize = cardSize,
                                 onClick = { viewModel.select(group.tag, member.tag) },
+                                onLongClick = if (member.type == "chain" || member.type in chainProtocols) {
+                                    { navigator.push(Route.ProxyChains(member.tag)) }
+                                } else null,
                             )
                         }
                     }

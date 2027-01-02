@@ -52,6 +52,7 @@ data class PolicyGroupDocument(
     val memberTags: List<String>,
     val providerChoices: List<String>,
     val endpoints: List<JsonObject> = emptyList(),
+    val chainDependencies: Map<String, List<String>> = emptyMap(),
 ) {
     private val index = originalTag?.let { tag ->
         outbounds.indexOfFirst { it.text("tag") == tag }.also { require(it >= 0) }
@@ -71,6 +72,9 @@ data class PolicyGroupDocument(
     // 从当前组反向查找所有依赖它的出站；引用其中任意一个都会成环。
     private val dependents by lazy {
         buildMap<String, MutableList<String>> {
+            for ((chain, hops) in chainDependencies) {
+                for (hop in hops) getOrPut(hop) { mutableListOf() }.add(chain)
+            }
             for (item in outbounds + endpoints) {
                 val owner = item.text("tag")
                 for (target in item.names("outbounds") + item.names("detour")) {

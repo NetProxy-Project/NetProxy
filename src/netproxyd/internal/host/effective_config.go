@@ -9,11 +9,17 @@ import (
 	"path/filepath"
 	"strings"
 
+	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 )
 
-func writeEffectiveConfig(ctx context.Context, defaults, singBoxDir, destination string, runtime inbound.Runtime, providers []jsontext.Value) error {
+type chainPlan struct {
+	chains []moduleconfig.ProxyChain
+	strict map[string]bool
+}
+
+func writeEffectiveConfig(ctx context.Context, defaults, singBoxDir, destination string, runtime inbound.Runtime, providers []jsontext.Value, plan chainPlan) error {
 	content, err := os.ReadFile(paths.SingBoxConfig(singBoxDir))
 	if err != nil {
 		return err
@@ -27,6 +33,11 @@ func writeEffectiveConfig(ctx context.Context, defaults, singBoxDir, destination
 	}
 	if err := validateConfiguredCatalogProviders(document, providers); err != nil {
 		return err
+	}
+	if len(plan.chains) > 0 {
+		if err := buildChains(document, providers, plan.chains, plan.strict); err != nil {
+			return err
+		}
 	}
 	if runtime.ProcessPolicy != nil {
 		if err := applyProcessPolicy(document, *runtime.ProcessPolicy); err != nil {

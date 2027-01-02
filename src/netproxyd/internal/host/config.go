@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	moduleconfig "github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/config"
@@ -162,6 +163,17 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 	if err != nil {
 		return "", err
 	}
+	if target == "singbox/config.json" || target == "singbox/outbounds" {
+		module, err := moduleconfig.LoadModule(options.HostConfig)
+		if err != nil {
+			return "", err
+		}
+		if len(module.ProxyChains) > 0 {
+			if err := validateChainGroups(content, module.ProxyChains); err != nil {
+				return "", err
+			}
+		}
+	}
 	if target == "singbox/outbounds" {
 		if err := validateRemovedRouteGroups(current, content); err != nil {
 			return "", err
@@ -181,10 +193,20 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 		return "", err
 	}
 	var moduleConfig moduleconfig.HostConfig
+	var chainsChanged bool
+	applyRuntime := true
 	if inboundTarget {
 		err = validateInboundTree(ctx, options, candidatePath, content, section)
 	} else if hostTarget {
 		moduleConfig, err = moduleconfig.ParseModule(content)
+		if err == nil {
+			previous, loadErr := moduleconfig.LoadModule(destination)
+			chainsChanged = !slices.EqualFunc(previous.ProxyChains, moduleConfig.ProxyChains, moduleconfig.ProxyChain.Equal)
+			if chainsChanged || section == "proxy_chains" {
+				err = validateChainCandidate(ctx, options, candidatePath, previous.ProxyChains, moduleConfig.ProxyChains)
+			}
+			applyRuntime = chainsChanged || loadErr != nil || !previous.WiFi.Equal(moduleConfig.WiFi)
+		}
 	} else {
 		if section == "" {
 			if _, err := configObject(content); err != nil {
@@ -199,16 +221,9 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 	if validateOnly {
 		return revision, nil
 	}
-	applyRuntime := true
 	switchBackend := false
 	transactionOptions := options
 	var repairedBackend string
-	if hostTarget {
-		previous, previousErr := moduleconfig.LoadModule(destination)
-		if previousErr == nil {
-			applyRuntime = !previous.WiFi.Equal(moduleConfig.WiFi)
-		}
-	}
 	if inboundTarget {
 		previous, previousErr := inbound.ParseFor(current, options.Platform)
 		if previousErr != nil && section != "" {
@@ -309,7 +324,7 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 		return apply(applyContext, applyOptions)
 	}
 	var applyErr error
-	if hostTarget {
+	if hostTarget && !chainsChanged {
 		previousMode, modeErr := service.ReadRuntimeMode(ctx, options.ServiceOptions())
 		if modeErr != nil {
 			return "", rollbackConfigApply(options, transaction, modeErr)
@@ -344,8 +359,8 @@ func applyConfigLocked(ctx context.Context, options Options, target, destination
 
 // 在配置锁内按提交顺序更新宿主，不因统计开关变更重载内核。
 func (options Options) moduleApplied(config moduleconfig.HostConfig) {
-	if options.SetTrafficStatistics != nil {
-		options.SetTrafficStatistics(config.TrafficStatistics)
+	if options.SetActivityConfig != nil {
+		options.SetActivityConfig(config)
 	}
 	_ = worker.Wake(WorkerOptions(options))
 }

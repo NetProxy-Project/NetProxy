@@ -1,0 +1,24 @@
+<resources>
+    <string name="chain_add">Create proxy chain</string>
+    <string name="chain_edit">Edit proxy chain</string>
+    <string name="chain_name">Chain name</string>
+    <string name="chain_auto_name">Name (optional)</string>
+    <string name="chain_invalid">Name already used or contains /</string>
+    <string name="chain_empty">No proxy chains</string>
+    <string name="chain_hint">Tap + to connect two or more proxies in order.</string>
+    <string name="chain_entry">Entry</string>
+    <string name="chain_relay">Relay</string>
+    <string name="chain_exit">Exit</string>
+    <string name="chain_step">Add a hop</string>
+    <string name="chain_sequence">Hop order</string>
+    <string name="chain_order">Drag the arrows to reorder. Traffic passes through each hop from top to bottom.</string>
+    <string name="chain_copy">Duplicate chain</string>
+    <string name="chain_delete">Delete proxy chain?</string>
+    <string name="chain_missing">Hop unavailable. Choose another node.</string>
+    <string name="chain_up">Move up</string>
+    <string name="chain_down">Move down</string>
+    <string name="chain_pick">Choose a node</string>
+    <string name="chain_search">Search nodes, resources or protocols</string>
+    <string name="chain_blocked">Unavailable</string>
+    <string name="chain_target">Group or proxy chain</string>
+</resources>
