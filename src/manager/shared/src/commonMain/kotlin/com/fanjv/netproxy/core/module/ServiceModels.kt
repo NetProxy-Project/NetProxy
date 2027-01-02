@@ -21,8 +21,9 @@ data class HostCapabilities(
     @SerialName("auto_start") val autoStart: Boolean = false,
     @SerialName("tun_fields") val tunFields: Set<String>? = null,
     @SerialName("tun_auto_redirect") val tunAutoRedirect: Boolean = false,
+    @SerialName("system_proxy") val systemProxy: Boolean = false,
 ) {
-    val tunOnly get() = inboundBackends.singleOrNull() == "tun"
+    val tunOnly get() = "tun" in inboundBackends && "ebpf" !in inboundBackends
 }
 
 @Serializable

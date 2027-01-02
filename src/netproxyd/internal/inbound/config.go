@@ -18,6 +18,7 @@ const Tag = "netproxy-in"
 
 type Config struct {
 	target     platform.OS
+	Mixed      jsontext.Value `json:"mixed,omitempty"`
 	Backend    string         `json:"backend"`
 	RootPolicy string         `json:"root_policy"`
 	App        AppPolicy      `json:"app"`
@@ -144,14 +145,17 @@ func (c Config) RedirectEnabled() bool {
 }
 
 func (c Config) validateOuter() error {
+	if _, err := c.mixedInbound(); err != nil {
+		return err
+	}
 	if c.target.Desktop() {
-		if c.Backend != "tun" && !(c.target == platform.Linux && c.Backend == "ebpf") {
+		if c.Backend != "none" && c.Backend != "tun" && !(c.target == platform.Linux && c.Backend == "ebpf") {
 			return validationError("inbound.backend_invalid", "backend", "当前平台不支持该入站后端")
 		}
 		return nil
 	}
-	if c.Backend != "ebpf" && c.Backend != "tun" {
-		return validationError("inbound.backend_invalid", "backend", "入站后端只能是 ebpf 或 tun")
+	if c.Backend != "none" && c.Backend != "ebpf" && c.Backend != "tun" {
+		return validationError("inbound.backend_invalid", "backend", "入站后端只能是 none、ebpf 或 tun")
 	}
 	if c.RootPolicy != "default" && c.RootPolicy != "include" && c.RootPolicy != "exclude" {
 		return validationError("inbound.root_policy_invalid", "root_policy", "Root 进程策略只能是 default、include 或 exclude")

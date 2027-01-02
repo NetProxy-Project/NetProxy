@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -36,6 +38,61 @@ func transferFixture(t *testing.T, url string) (UpdateOptions, []byte) {
 		t.Fatal(err)
 	}
 	return UpdateOptions{Root: root, GroupID: groupID, ProgressDir: filepath.Join(root, "progress")}, oldProvider
+}
+
+func TestTransferViaManagedMixed(t *testing.T) {
+	for _, mode := range []string{"never", "auto", "always", "missing"} {
+		t.Run(mode, func(t *testing.T) {
+			var direct, proxied atomic.Int32
+			origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				direct.Add(1)
+				if r.Header.Get("Proxy-Authorization") != "" {
+					t.Error("直连携带代理凭据")
+				}
+				w.WriteHeader(http.StatusNotModified)
+			}))
+			defer origin.Close()
+			proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				proxied.Add(1)
+				r.Header.Set("Authorization", r.Header.Get("Proxy-Authorization"))
+				if name, password, ok := r.BasicAuth(); !ok || name != "test" || password != "a:b@" || !r.URL.IsAbs() {
+					t.Error("代理请求未携带正确的认证信息")
+				}
+				w.WriteHeader(http.StatusNotModified)
+			}))
+			defer proxy.Close()
+			opts, _ := transferFixture(t, origin.URL)
+			opts.UseConfiguredProxy = true
+			opts.RuntimeConfig = filepath.Join(opts.Root, "runtime.json")
+			if mode == "always" || mode == "never" {
+				runtime := fmt.Sprintf(`{"inbounds":[{"type":"mixed","tag":"mixed-in","listen":"127.0.0.1","listen_port":%d,"users":[{"username":"test","password":"a:b@"}]}]}`, proxy.Listener.Addr().(*net.TCPAddr).Port)
+				if err := os.WriteFile(opts.RuntimeConfig, []byte(runtime), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			path := filepath.Join(opts.Root, opts.GroupID, "meta.json")
+			meta, err := catalog.LoadMetadata(t.Context(), path, opts.GroupID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			meta.UpdateViaProxy = mode
+			if mode == "missing" {
+				meta.UpdateViaProxy = "always"
+			}
+			if err := catalog.SaveMetadataAtomic(t.Context(), path, meta); err != nil {
+				t.Fatal(err)
+			}
+			_, err = Update(t.Context(), opts)
+			if mode == "missing" {
+				var failure *Error
+				if !errors.As(err, &failure) || failure.Code != "subscription.proxy_unavailable" || direct.Load()+proxied.Load() != 0 {
+					t.Fatal("强制代理不应直接访问", err)
+				}
+			} else if err != nil || direct.Load()+proxied.Load() != 1 || (proxied.Load() == 1) != (mode == "always") {
+				t.Fatal("代理模式错误", direct.Load(), proxied.Load(), err)
+			}
+		})
+	}
 }
 
 func TestTransferCancellationInterruptsDownloadKeepsProvider(t *testing.T) {

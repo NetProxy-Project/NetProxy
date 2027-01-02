@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/subscription"
@@ -283,6 +284,7 @@ func WorkerOptions(options Options) worker.Options {
 	workerOptions := worker.Options{
 		Root:                options.CatalogRoot,
 		ProgressDir:         options.ProgressDir,
+		RuntimeConfig:       paths.RuntimeConfig(options.RuntimeDir),
 		TransferContext:     options.TransferContext,
 		PIDFile:             options.WorkerPIDFile,
 		LogFile:             options.WorkerLogFile,

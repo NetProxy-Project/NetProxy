@@ -17,6 +17,7 @@ import (
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/systemproxy"
 )
 
 const (
@@ -211,11 +212,17 @@ func startCore(ctx context.Context, options Options, trigger string, prepared Pr
 	checkpoint := checkpointCoreLog(logFile.Name())
 	stateFile, reporter, launchedAt := options.StateFile, options.Telemetry, time.Now()
 	if err := startServiceCommand(command, func(status *os.ProcessState) {
-		if reporter == nil || status == nil {
+		if status == nil {
 			return
 		}
 		state, err := ReadServiceState(stateFile)
 		if err != nil || !unexpectedExit(state, status.Pid()) {
+			return
+		}
+		if err := systemproxy.Apply(options.Home, ""); err != nil {
+			logService(options, "ERROR", "service.proxy", "failed", "%v", err)
+		}
+		if reporter == nil {
 			return
 		}
 		kind := "error"
@@ -253,6 +260,9 @@ func startCore(ctx context.Context, options Options, trigger string, prepared Pr
 	stage = "mode"
 	if _, err := syncConfiguredMode(ctx, options); err != nil {
 		return failServiceStart(options, pid, startedAt, "service.mode_sync_failed", "运行时出站模式同步失败", err)
+	}
+	if err := systemproxy.Apply(options.Home, prepared.SystemProxy); err != nil {
+		return failServiceStart(options, pid, startedAt, "service.system_proxy", "", err)
 	}
 	readyAt := time.Now().Unix()
 	stage = "state"
@@ -459,6 +469,9 @@ func reloadPreparedService(ctx context.Context, options Options, prepared Prepar
 	if _, err := syncConfiguredMode(ctx, options); err != nil {
 		return restoreReloadState(options, pid, startedAt/1000, "service.mode_sync_failed", err)
 	}
+	if err := systemproxy.Apply(options.Home, prepared.SystemProxy); err != nil {
+		return restoreReloadState(options, pid, startedAt/1000, "service.system_proxy", err)
+	}
 	if err := writeServiceState(options.StateFile, "ready", int64(pid), startedAt/1000, time.Now().Unix(), "", ServiceIdentity{prepared.Backend, startedAt}); err != nil {
 		return err
 	}
@@ -524,6 +537,11 @@ func InitializeHost(ctx context.Context, options Options, reason string) error {
 	}
 	if err := recoverConfigApply(ctx, options); err != nil {
 		return err
+	}
+	if !service.ProcessRunning(options.SingBoxPath) {
+		if err := systemproxy.Apply(options.Home, ""); err != nil {
+			logService(options, "WARN", "service.proxy", "failed", "%v", err)
+		}
 	}
 	if err := upgradeCoreConfig(ctx, &options, ""); err != nil {
 		return err
@@ -647,9 +665,9 @@ func cleanupRuntimeFiles(options Options) error {
 	}
 	err := os.Remove(paths.RuntimeConfig(options.RuntimeDir))
 	if os.IsNotExist(err) {
-		return nil
+		err = nil
 	}
-	return err
+	return errors.Join(err, systemproxy.Apply(options.Home, ""))
 }
 
 func logService(options Options, level, event, result, format string, args ...any) {

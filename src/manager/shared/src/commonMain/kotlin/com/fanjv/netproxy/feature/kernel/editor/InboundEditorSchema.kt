@@ -51,7 +51,7 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
     val properties = buildJsonObject {
         put("backend", buildJsonObject {
             put("type", "string")
-            put("enum", JsonArray((capabilities?.inboundBackends ?: listOf("ebpf", "tun")).map(::JsonPrimitive)))
+            put("enum", JsonArray((capabilities?.inboundBackends ?: listOf("ebpf", "tun", "none")).map(::JsonPrimitive)))
         })
         put("root_policy", buildJsonObject {
             put("type", "string")
@@ -78,14 +78,27 @@ fun editorSchema(root: JsonObject, documentId: String, capabilities: HostCapabil
         })
         put("ebpf", nativeReference("ebpf"))
         put("tun", nativeReference("tun"))
+        val mixed = variants.firstOrNull {
+            it.jsonObject["properties"]?.jsonObject?.get("type")?.jsonObject?.get("const") == JsonPrimitive("mixed")
+        }?.jsonObject?.get("properties")?.jsonObject.orEmpty()
+        put("mixed", buildJsonObject {
+            put("type", "object")
+            put("properties", buildJsonObject {
+                put("enabled", buildJsonObject { put("type", "boolean") })
+                for ((key, value) in mixed) if (key != "tag" && key != "type") put(key, value)
+            })
+            put("required", JsonArray(listOf(JsonPrimitive("enabled"))))
+            put("additionalProperties", false)
+        })
     }
     val fields = when {
         documentId != "inbound" -> listOf(documentId.substringAfter('/'))
         capabilities?.tunOnly == true -> listOf("backend", "tun")
         capabilities?.appProxy == false -> listOf("backend", "ebpf", "tun")
-        else -> properties.keys.toList()
+        else -> properties.keys - "mixed"
     }
-    val editable = if (capabilities?.processProxy == true && documentId == "inbound") fields + "app" else fields
+    val editable = if (documentId != "inbound") fields else
+        fields + "mixed" + listOfNotNull("app".takeIf { capabilities?.processProxy == true })
     require(editable.all { it in properties })
     return buildJsonObject {
         put("\$defs", definitions)

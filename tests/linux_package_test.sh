@@ -16,6 +16,9 @@ test ! -e DEBIAN/templates
 grep -q 'mode=install-preserve' DEBIAN/postinst
 grep -q 'mode=install-upgrade' DEBIAN/postinst
 test -s usr/lib/systemd/system/netproxyd.service
+test -s usr/lib/systemd/system/netproxy-proxy.socket
+test -s usr/lib/systemd/system/netproxy-proxy@.service
+sh -n opt/netproxy/host/proxy-session.sh
 systemd-analyze verify --root="$tmp" --man=no --recursive-errors=no netproxyd.service
 if [[ $1 == *_lite.deb ]]; then
   test ! -e usr/share/applications/netproxy.desktop
@@ -74,12 +77,12 @@ const script = (await panel.text()).match(/src="\.\/(netproxy\.[a-f0-9]+\.js)"/)
 assert.equal((await fetch(new URL(script, panel.url))).status, 200)
 const {data} = await (await get('info')).json()
 assert.equal(data.platform,'linux')
-assert.deepEqual(data.capabilities, {inbound_backends:['ebpf','tun'],app_proxy:false,process_proxy:true,network_matching:true,auto_start:true,tun_auto_redirect:true,
+assert.deepEqual(data.capabilities, {inbound_backends:['ebpf','tun','none'],app_proxy:false,process_proxy:true,system_proxy:false,network_matching:true,auto_start:true,tun_auto_redirect:true,
   tun_fields:['type','tag','auto_route','strict_route','address','interface_name','mtu','dns_mode','dns_address','udp_timeout','route_address','route_exclude_address','auto_redirect']})
 assert.equal((await get('app-policy')).status,404)
 assert.ok(Array.isArray((await (await get('apps')).json()).data.users[0].apps))
 assert.equal((await get('service')).status,200)
-for (const section of ['inbound%2Ftun','inbound%2Febpf','inbound%2Fbackend','inbound%2Fapp','netproxy%2Fapi','netproxy%2Fwifi']) {
+for (const section of ['inbound%2Fmixed','inbound%2Ftun','inbound%2Febpf','inbound%2Fbackend','inbound%2Fapp','netproxy%2Fapi','netproxy%2Fwifi']) {
   assert.equal((await get('configs/'+section)).status,200)
 }
 assert.ok(Array.isArray((await (await get('network/wifi')).json()).data.ssids))

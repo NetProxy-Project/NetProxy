@@ -185,7 +185,7 @@ func (r *Reporter) features() (p properties) {
 	}
 	if c, err := inbound.LoadFor(r.layout.InboundConfig(), platform.OS(r.platform)); err == nil {
 		p.Backend = c.Backend
-		p.AppProxy = &c.App.Enabled
+		p.AppProxy = new(c.Backend != "none" && c.App.Enabled)
 		if r.platform == "android" && c.Backend == "ebpf" {
 			if native, err := c.EBPFOptions(); err == nil {
 				_, shared := native.EffectiveEnablement()
@@ -232,7 +232,7 @@ func (r *Reporter) RecordExit(now time.Time, uptime time.Duration, backend, kind
 }
 
 func (r *Reporter) record(now time.Time, name string, p properties) error {
-	if p.Backend != "" && p.Backend != "tun" && p.Backend != "ebpf" {
+	if p.Backend != "" && p.Backend != "tun" && p.Backend != "ebpf" && p.Backend != "none" {
 		return errors.New("无效的统计入站类型")
 	}
 	err := r.modify(func(s *state) (bool, error) {

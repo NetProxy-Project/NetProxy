@@ -30,6 +30,8 @@ internal fun String.errorResource(): StringResource? = when (this) {
     "api.unsupported_schema" -> Res.string.error_api_version
     "api.forbidden" -> Res.string.error_access_denied
     "config.conflict" -> Res.string.inbound_conflict
+    "inbound.empty" -> Res.string.mixed_empty
+    "subscription.proxy_unavailable" -> Res.string.mixed_required
     "inbound.not_confirmed" -> Res.string.inbound_apply_unconfirmed
     "inbound.restart_required" -> Res.string.inbound_restart_required
     else -> null

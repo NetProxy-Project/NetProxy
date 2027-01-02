@@ -4,7 +4,7 @@ Release: %{build_number}
 Summary: NetProxy proxy service with Web panel
 License: GPL-3.0-only
 ExclusiveArch: x86_64
-Requires: systemd, shadow-utils, glibc
+Requires: systemd, shadow-utils, util-linux, glibc
 %if !0%{?lite}
 Requires: libstdc++, libX11, libXext, libXi, libXrender, libXtst, fontconfig, freetype, libglvnd-glx, libzstd, zlib
 %endif
@@ -43,6 +43,8 @@ if [ "$1" -eq 0 ]; then systemctl daemon-reload; fi
 %files
 /opt/netproxy
 /usr/lib/systemd/system/netproxyd.service
+/usr/lib/systemd/system/netproxy-proxy.socket
+/usr/lib/systemd/system/netproxy-proxy@.service
 %if !0%{?lite}
 /usr/share/applications/netproxy.desktop
 %endif

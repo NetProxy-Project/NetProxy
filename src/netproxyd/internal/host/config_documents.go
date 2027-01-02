@@ -34,7 +34,7 @@ func configSection(target string) string {
 	if section, found := strings.CutPrefix(target, "netproxy/"); found && (section == "api" || section == "wifi" || section == "auto_start" || section == "traffic_statistics" || section == "last_tailscale_control_url") {
 		return section
 	}
-	if section, found := strings.CutPrefix(target, "inbound/"); found && (section == "backend" || section == "root_policy" || section == "app" || section == "ebpf" || section == "tun") {
+	if section, found := strings.CutPrefix(target, "inbound/"); found && (section == "mixed" || section == "backend" || section == "root_policy" || section == "app" || section == "ebpf" || section == "tun") {
 		return section
 	}
 	section, hasPrefix := strings.CutPrefix(target, "singbox/")
@@ -51,11 +51,11 @@ func ListConfigs(options Options) ([]ConfigDocument, error) {
 	}
 	result := make([]ConfigDocument, 0)
 	result = append(result, ConfigDocument{ID: "inbound", Filename: "inbound.json", Category: "inbound", Editable: true})
-	sections := []string{"backend", "root_policy", "app", "ebpf", "tun"}
+	sections := []string{"backend", "mixed", "root_policy", "app", "ebpf", "tun"}
 	if options.Platform == platform.Linux {
-		sections = []string{"backend", "app", "ebpf", "tun"}
+		sections = []string{"backend", "mixed", "app", "ebpf", "tun"}
 	} else if options.Platform == platform.Windows {
-		sections = []string{"app", "tun"}
+		sections = []string{"backend", "mixed", "app", "tun"}
 	}
 	for _, section := range sections {
 		result = append(result, ConfigDocument{ID: "inbound/" + section, Filename: section, Category: "inbound", Editable: true, Section: section})
@@ -172,9 +172,9 @@ func sectionContent(object map[string]jsontext.Value, section string) ([]byte, e
 func ResolveConfig(options Options, target string) (string, error) {
 	if options.Platform.Desktop() {
 		switch target {
-		case "inbound/backend", "inbound/ebpf":
+		case "inbound/ebpf":
 			if options.Platform == platform.Windows {
-				return "", errors.New("Windows 仅支持 TUN")
+				return "", errors.New("Windows 不支持 eBPF")
 			}
 		case "inbound/root_policy":
 			return "", errors.New("桌面端不支持此配置分区")
@@ -183,7 +183,7 @@ func ResolveConfig(options Options, target string) (string, error) {
 	switch target {
 	case "netproxy", "netproxy/api", "netproxy/wifi", "netproxy/auto_start", "netproxy/traffic_statistics", "netproxy/last_tailscale_control_url":
 		return options.HostConfig, nil
-	case "inbound", "inbound/backend", "inbound/root_policy", "inbound/app", "inbound/ebpf", "inbound/tun":
+	case "inbound", "inbound/mixed", "inbound/backend", "inbound/root_policy", "inbound/app", "inbound/ebpf", "inbound/tun":
 		return options.InboundConfig, nil
 	case "singbox/config.json":
 		return paths.SingBoxConfig(options.SingBoxDir), nil

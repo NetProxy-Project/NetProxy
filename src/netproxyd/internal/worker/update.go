@@ -24,11 +24,14 @@ const (
 // UpdateGroup 执行单个订阅更新，并统一处理更新后的运行时状态。
 func UpdateGroup(ctx context.Context, options Options, groupID string, now time.Time, logger *log.Logger) (subscription.Result, error) {
 	runtimeRunning := workerProcessRunning(options.SingBoxPath)
+	if !runtimeRunning {
+		options.RuntimeConfig = ""
+	}
 	result, err := subscription.Update(ctx, subscription.UpdateOptions{
 		Root: options.Root, GroupID: groupID, ProgressDir: options.ProgressDir,
 		TransferContext: options.TransferContext,
 		ProxyURL:        options.ProxyURL, FallbackDirect: options.FallbackDirect,
-		UseConfiguredProxy: true, RuntimeSyncPending: runtimeRunning,
+		RuntimeConfig: options.RuntimeConfig, UseConfiguredProxy: true, RuntimeSyncPending: runtimeRunning,
 		GuardProviderCommit:   options.GuardProviderCommit,
 		PersistedBeforeUpdate: options.PersistedBeforeUpdate, Now: now,
 	})

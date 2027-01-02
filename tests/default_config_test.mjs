@@ -40,8 +40,7 @@ test('默认配置只提供 Proxy 和 Auto 策略组，开启统一延迟，DNS 
   expected.services[0].secret = 'NETPROXY'
   expected.experimental.clash_api.secret = 'NETPROXY'
   delete expected.services[0].dashboard
-  expected.inbounds = expected.inbounds.filter(inbound => inbound.type !== 'ebpf')
-  expected.inbounds[0].listen = '127.0.0.1'
+  expected.inbounds = expected.inbounds.filter(inbound => inbound.type !== 'ebpf' && inbound.tag !== 'mixed-in')
   expected.outbounds = [
     { type: 'selector', tag: 'Proxy', outbounds: ['Auto', 'block', 'direct'], use_all_providers: true, default: 'Auto', interrupt_exist_connections: true },
     { type: 'urltest', tag: 'Auto', outbounds: ['block'], use_all_providers: true },
@@ -158,7 +157,8 @@ test('三端 TUN 与 eBPF 本机、共享网络默认接管 IPv6，默认不开�
 })
 
 test('受管入站默认选择 TUN，保留备用 eBPF 参数及关闭共享偏好', () => {
-  assert.deepEqual(Object.keys(managed), ['backend', 'root_policy', 'app', 'ebpf', 'tun'])
+  assert.deepEqual(Object.keys(managed), ['backend', 'mixed', 'root_policy', 'app', 'ebpf', 'tun'])
+  assert.deepEqual(managed.mixed, { enabled: true, listen: '127.0.0.1', listen_port: 7080, set_system_proxy: false })
   assert.equal(managed.root_policy, 'include')
   assert.equal(managed.backend, 'tun')
   assert.deepEqual(managed.app, { enabled: false, mode: 'blacklist', proxy_apps: [], bypass_apps: [] })

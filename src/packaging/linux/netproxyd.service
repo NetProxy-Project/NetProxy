@@ -1,6 +1,7 @@
 [Unit]
 Description=NetProxy host
 After=network.target
+Wants=netproxy-proxy.socket
 
 [Service]
 User=netproxy

@@ -50,7 +50,7 @@ fun SettingsScreen(bottomPadding: Dp = 0.dp) {
             titleTopPadding = firstSectionTitleTopPadding,
             items = listOfNotNull(
                 settingsItem("inbound", Route.InboundSettings, MiuixIcons.Symbol.Router,
-                    Res.string.inbound_settings, if (capabilities?.tunOnly == true) Res.string.tun_settings else Res.string.inbound_settings_summary),
+                    Res.string.inbound_settings, Res.string.inbound_settings_summary),
                 settingsItem("routing", Route.RoutingRules, MiuixIcons.Symbol.MindMap,
                     Res.string.routing_rules, Res.string.routing_rules_summary),
                 if (capabilities?.networkMatching == true) settingsItem("network", Route.NetworkMatching, MiuixIcons.Symbol.Wlan,

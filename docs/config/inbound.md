@@ -1,8 +1,18 @@
 # 入站配置
 
-在 **设置 → 入站设置** 选择哪些流量进入 sing-box。默认使用 **TUN**，出现启动错误时不会自动切换另一种后端。只想按应用选择时，直接看[应用代理](/guide/transparent-proxy)。
+在 **设置 → 入站设置** 选择哪些流量进入 sing-box。默认同时启用 **TUN** 和 **MIXED**，不改系统代理。只想按应用选择时，直接看[应用代理](/guide/transparent-proxy)。
 
-| 平台 | 入站后端 | 应用匹配 | 特有设置 |
+## 选择接管方式
+
+- **透明代理**：选 TUN 或 eBPF，二者互斥。可以保留 MIXED，供其他应用手动连接。
+- **仅使用 MIXED**：先启用混合代理，再把「接管方式」设为「关闭」。在应用中填写 HTTP 或 SOCKS 代理地址，默认 `127.0.0.1:7080`。此时不应用透明代理的应用名单和 Root 策略。
+- **系统代理**：启用 MIXED 后打开「设置系统代理」。只影响遵循系统代理的应用，不能替代透明接管。Web 面板修改的是所连接的设备，不是浏览器所在的电脑。
+
+在「监听与认证」修改 IP、端口和可选的用户名、密码。向局域网开放时建议启用认证。系统代理需要本机可用、无认证且未启用 TLS 的端口。停止服务或关闭系统代理时，后台会尝试恢复原设置，不覆盖其他软件接管后的设置。
+
+Android 使用全局 HTTP 代理，Windows 设置本机登录用户的代理，Linux 自动识别本机 GNOME、KDE 桌面会话。未登录桌面、桌面不受支持或缺少代理设置工具时，管理器和 Web 面板会隐藏「设置系统代理」。此时仍可为应用手动指定 MIXED 地址。订阅更新使用运行中的 MIXED 本机端口和认证；端口不可用时，「自动」可直连，「始终」会报错。
+
+| 平台 | 透明接管 | 应用匹配 | 特有设置 |
 | --- | --- | --- | --- |
 | Android | [TUN](/config/tun)、[eBPF](/config/ebpf) | 按 Android 用户和包名解析 UID | Root 进程、共享网络 |
 | Windows | TUN | 可执行文件名 | 严格路由，不支持自动重定向 |
@@ -18,9 +28,9 @@
 
 ## 文件与分区
 
-`config/singbox/inbound.json` 是 NetProxy 管理的入站设置，不能直接作为 sing-box 主配置使用。`backend` 选择 `tun` 或 `ebpf`，对应对象中的 `type` 与分区相同，`tag` 固定为 `netproxy-in`。同名标签和额外的受管 TUN、eBPF 入站不要再写进主配置。
+`config/singbox/inbound.json` 是 NetProxy 管理的入站设置，不能直接作为 sing-box 主配置使用。独立的 `mixed` 分区管理 `mixed-in`，升级时自动移入主配置中这个标签的 MIXED 入站，其他自定义入站保留在原处。必须至少保留一个可用入站。`backend` 可设为 `none`（不接管）、`tun` 或 `ebpf`，对应对象中的 `type` 与分区相同，`tag` 固定为 `netproxy-in`。同名标签和额外的受管 TUN、eBPF 入站不要再写进主配置。
 
-用 `GET /api/v1/configs` 获取当前平台的可编辑目标。`inbound` 是整份文件，`inbound/backend`、`inbound/app`、`inbound/tun` 等分区只提交同名字段，如 `{"backend":"tun"}`。分区不能用空对象删除。只读的 `runtime/config.json` 用于核对最终生效配置。
+用 `GET /api/v1/configs` 获取当前平台的可编辑目标。`inbound` 是整份文件，`inbound/backend`、`inbound/mixed`、`inbound/app`、`inbound/tun` 等分区只提交同名字段，如 `{"backend":"tun"}`。分区不能用空对象删除。只读的 `runtime/config.json` 用于核对最终生效配置。
 
 服务状态中的 `configured_backend` 表示已保存的选择，`active_backend` 表示已确认的运行实例。后者为 `null` 时不能用前者推断实际后端。
 

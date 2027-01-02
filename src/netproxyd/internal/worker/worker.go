@@ -62,6 +62,7 @@ type Options struct {
 	HostConfig     string
 	SingBoxPath    string
 	ServiceAPI     *serviceapi.Runtime
+	RuntimeConfig  string
 	ProxyURL       string
 	FallbackDirect bool
 	// TransferContext 只向订阅网络下载传递服务生命周期取消。

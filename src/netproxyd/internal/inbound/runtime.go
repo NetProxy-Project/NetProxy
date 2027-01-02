@@ -51,7 +51,7 @@ func (c *Config) CaptureTailnet(subnets bool) error {
 
 // WithDNSBypass 只覆盖运行时副本，不修改用户保存的入站偏好。
 func (c Config) WithDNSBypass(bypass bool) (Config, error) {
-	if !bypass {
+	if !bypass || c.Backend == "none" {
 		return c, nil
 	}
 	var err error
@@ -80,6 +80,9 @@ func (c Config) WithDNSBypass(bypass bool) (Config, error) {
 }
 
 func (c Config) DNSState() (string, error) {
+	if c.Backend == "none" {
+		return "none", nil
+	}
 	if c.Backend == "ebpf" {
 		native, err := c.EBPFOptions()
 		if err != nil {
@@ -220,8 +223,14 @@ func (c Config) BuildWithResolver(resolve PackageUIDResolver) (BuildResult, erro
 	if err != nil {
 		return BuildResult{}, err
 	}
-	runtime := Runtime{Inbounds: []jsontext.Value{content}}
-	if c.target.Desktop() && c.App.Enabled {
+	var runtime Runtime
+	if content != nil {
+		runtime.Inbounds = append(runtime.Inbounds, content)
+	}
+	if mixed, _ := c.mixedInbound(); mixed != nil {
+		runtime.Inbounds = append(runtime.Inbounds, mixed)
+	}
+	if content != nil && c.target.Desktop() && c.App.Enabled {
 		runtime.ProcessPolicy = &c.App
 	}
 	return BuildResult{Runtime: runtime, MissingPackages: resolution.Missing, Backend: c.Backend}, nil
@@ -296,7 +305,7 @@ func (c Config) EffectiveContent() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !app.Enabled {
+	if !app.Enabled || c.Backend == "none" {
 		app = AppPolicy{}
 	} else {
 		values := app.BypassApps
@@ -323,7 +332,14 @@ func (c Config) EffectiveContent() ([]byte, error) {
 			app.BypassApps = values
 		}
 	}
-	return json.Marshal(map[string]any{"backend": c.Backend, "app": app, c.Backend: jsontext.Value(content)}, json.Deterministic(true))
+	effective := map[string]any{"backend": c.Backend, "app": app}
+	if content != nil {
+		effective[c.Backend] = jsontext.Value(content)
+	}
+	if c.MixedEnabled() {
+		effective["mixed"] = c.Mixed
+	}
+	return json.Marshal(effective, json.Deterministic(true))
 }
 
 func WriteAtomic(ctx context.Context, path string, config Config) ([]PackageRef, error) {

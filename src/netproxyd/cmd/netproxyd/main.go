@@ -17,6 +17,7 @@ import (
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/processlock"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/service"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/systemproxy"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/worker"
 )
 
@@ -24,6 +25,13 @@ var version, build = "dev", "0"
 var target = runtime.GOOS
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "proxy-session" {
+		if err := systemproxy.Session(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := runHost(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

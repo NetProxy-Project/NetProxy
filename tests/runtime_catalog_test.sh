@@ -12,7 +12,7 @@ TEST_MODULE="$TMP_ROOT/module"
 MODULE_JSON="$TEST_MODULE/config/netproxy.json"
 CATALOG_DIR="$TEST_MODULE/data/catalog"
 SINGBOX_DIR="$MODDIR/config/singbox"
-MIXED_INBOUND_FILE="$SINGBOX_DIR/config.json"
+MIXED_INBOUND_FILE="$MODDIR/inbound/android.json"
 SUBSCRIPTION_UPDATE_SOURCE="$ROOT/src/netproxyd/internal/subscription/update.go"
 
 mkdir -p "$TEST_MODULE/config/singbox" "$CATALOG_DIR/default" "$CATALOG_DIR/secondary" "$CATALOG_DIR/staging"
@@ -86,7 +86,7 @@ for(const [id,tag] of [['default','default'],['secondary','备用配置']]){
 assert.match(JSON.stringify(await get('nodes',{group_id:'default'})),/"tag":"SOCKS"/);
 const documents = (await get('configs'));
 assert.deepEqual(documents.filter(item => item.category === 'inbound').map(item => item.id),
-  ['inbound', 'inbound/backend', 'inbound/root_policy', 'inbound/app', 'inbound/ebpf', 'inbound/tun']);
+  ['inbound', 'inbound/backend', 'inbound/mixed', 'inbound/root_policy', 'inbound/app', 'inbound/ebpf', 'inbound/tun']);
 assert.equal(new Set(documents.map(item => item.id)).size, documents.length);
 const modulePath = join(moduleDir, 'config', 'netproxy.json');
 const moduleConfig = JSON.parse(readFileSync(modulePath, 'utf8'));
@@ -135,7 +135,7 @@ assert.equal(stopped.pid, null);
 assert.equal(stopped.worker_pid, Number(process.env.DAEMON_PID));
 const inboundPath = join(moduleDir, 'config', 'singbox', 'inbound.json');
 const template = JSON.parse(readFileSync(inboundPath, 'utf8'));
-for (const target of ['inbound', 'inbound/backend', 'inbound/root_policy', 'inbound/app', 'inbound/ebpf', 'inbound/tun']) {
+for (const target of ['inbound', 'inbound/backend', 'inbound/mixed', 'inbound/root_policy', 'inbound/app', 'inbound/ebpf', 'inbound/tun']) {
   const document = documents.find(item => item.id === target);
   assert.equal(document.editable, true);
   const read = (await get(`configs/${encodeURIComponent(target)}`,{}));
@@ -162,7 +162,7 @@ for (const target of ['ebpf', 'runtime/ebpf.json', 'inbound/unknown', 'module/se
   assert.equal((await request('PUT',`configs/${encodeURIComponent(target)}`,{},{content:'{}',revision:'invalid'})).ok, false);
 }
 assert.equal((await (await request('GET','tun'))).ok,false);
-for (const backend of ['ebpf', 'tun']) {
+for (const backend of ['ebpf', 'tun', 'none']) {
   template.backend = backend;
   writeFileSync(inboundPath, JSON.stringify(template));
   const status = (await get('service'));
@@ -183,12 +183,13 @@ grep -q '"external_controller": "127.0.0.1:9092"' "$SINGBOX_DIR/config.json"
 grep -q '"listen": "127.0.0.1"' "$SINGBOX_DIR/config.json"
 grep -q '"secret": "NETPROXY"' "$SINGBOX_DIR/config.json"
 
-# mixed 7080 仅供本机订阅下载使用，不得暴露到通配 IPv4/IPv6 地址。
-grep -q '"tag": "mixed-in"' "$MIXED_INBOUND_FILE"
+# 默认 MIXED 仅监听本机，订阅下载必须跟随运行中的端口。
+grep -q '"mixed": { "enabled": true' "$MIXED_INBOUND_FILE"
 grep -q '"listen": "127.0.0.1"' "$MIXED_INBOUND_FILE"
 grep -q '"listen_port": 7080' "$MIXED_INBOUND_FILE"
 ! grep -Eq '"listen"[[:space:]]*:[[:space:]]*"(0\.0\.0\.0|::)"' "$MIXED_INBOUND_FILE"
-grep -q 'options.ProxyURL = "http://127.0.0.1:7080"' "$SUBSCRIPTION_UPDATE_SOURCE"
+grep -q 'inbound.RuntimeProxyURL' "$SUBSCRIPTION_UPDATE_SOURCE"
+! grep -q '127.0.0.1:7080' "$SUBSCRIPTION_UPDATE_SOURCE"
 ! grep -Eq 'ProxyURL = "http://(0\.0\.0\.0|::):7080"' "$SUBSCRIPTION_UPDATE_SOURCE"
 
 node --test "$ROOT/tests/default_config_test.mjs"

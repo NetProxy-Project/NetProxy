@@ -48,9 +48,7 @@
     "optimistic": true,
     "strategy": "ipv4_only"
   },
-  "inbounds": [
-    { "type": "mixed", "tag": "mixed-in", "listen": "127.0.0.1", "listen_port": 7080 }
-  ],
+  "inbounds": [],
   "outbounds": [
     {
       "type": "selector",

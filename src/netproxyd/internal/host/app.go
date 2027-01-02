@@ -86,9 +86,10 @@ func FromLayout(layout paths.Layout, target platform.OS, version, build string) 
 // PrepareResult 描述一次运行时准备结果。
 type PrepareResult struct {
 	catalog.RuntimeResult
-	Config  string             `json:"config"`
-	Backend string             `json:"backend"`
-	Network *NetworkEvaluation `json:"-"`
+	SystemProxy string             `json:"-"`
+	Config      string             `json:"config"`
+	Backend     string             `json:"backend"`
+	Network     *NetworkEvaluation `json:"-"`
 }
 
 // ServiceOptions 统一 HTTP 请求和后台任务使用的控制参数。
@@ -174,7 +175,7 @@ func prepareRuntime(ctx context.Context, options Options, offline bool) (Prepare
 	for _, ref := range built.MissingPackages {
 		logService(options, "WARN", "inbound.package", "skipped", "分应用代理跳过未安装应用: %s", ref.String())
 	}
-	return PrepareResult{RuntimeResult: runtime, Config: configPath, Backend: config.Backend, Network: &network}, nil
+	return PrepareResult{RuntimeResult: runtime, SystemProxy: config.SystemProxyAddress(), Config: configPath, Backend: config.Backend, Network: &network}, nil
 }
 
 func Check(ctx context.Context, options Options) (PrepareResult, error) {

@@ -15,7 +15,7 @@
 | DNS 服务器和解析顺序 | `dns` |
 | 路由、规则集、默认出口 | `route`，常用规则可直接用[代理规则](/config/routing) |
 | 选择器、自动测速、其他出站 | `outbounds`，也可用[策略组编辑器](/config/policy-groups) |
-| 额外的 mixed、HTTP 等入站 | `inbounds`，与[受管入站](/config/inbound)分开 |
+| 自定义入站（勿使用 `mixed-in`、`netproxy-in`） | `inbounds`，与[受管入站](/config/inbound)分开 |
 | 控制接口、缓存 | `services` 和 `experimental` |
 | 下载规则等使用的 HTTP 客户端 | `http_clients` |
 | 日志级别 | `log` |

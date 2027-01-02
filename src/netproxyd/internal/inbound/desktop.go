@@ -27,6 +27,7 @@ func ParseFor(content []byte, target platform.OS) (Config, error) {
 		return Parse(content)
 	}
 	var document struct {
+		Mixed   jsontext.Value `json:"mixed"`
 		App     jsontext.Value `json:"app"`
 		EBPF    jsontext.Value `json:"ebpf"`
 		Backend string         `json:"backend"`
@@ -38,7 +39,7 @@ func ParseFor(content []byte, target platform.OS) (Config, error) {
 	if target == platform.Windows && document.EBPF != nil {
 		return Config{}, validationError("inbound.config_invalid", "ebpf", "Windows 不支持 eBPF")
 	}
-	config := Config{Backend: document.Backend, TUN: document.TUN, EBPF: document.EBPF, target: target}
+	config := Config{Mixed: document.Mixed, Backend: document.Backend, TUN: document.TUN, EBPF: document.EBPF, target: target}
 	if document.App != nil {
 		if err := json.Unmarshal(document.App, &config.App, json.RejectUnknownMembers(true)); err != nil {
 			return Config{}, validationError("inbound.config_invalid", "app", err.Error())

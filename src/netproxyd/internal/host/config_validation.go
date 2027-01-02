@@ -18,7 +18,7 @@ import (
 )
 
 func validateInboundTree(ctx context.Context, options Options, candidate string, content []byte, section string) error {
-	if options.Platform.Desktop() || section == "backend" || section == "root_policy" || section == "app" {
+	if options.Platform.Desktop() || section == "mixed" || section == "backend" || section == "root_policy" || section == "app" {
 		if _, err := inbound.ParseFor(content, options.Platform); err != nil {
 			return err
 		}
@@ -67,7 +67,13 @@ func prepareManagedConfig(options Options, config *inbound.Config) error {
 			return err
 		}
 	}
+	if config.Backend == "none" && !config.MixedEnabled() && len(configured) == 0 {
+		return &inbound.ValidationError{Diagnostics: []inbound.Diagnostic{{Level: "error", Code: "inbound.empty", Field: "backend", Message: "请至少启用一种入站方式"}}}
+	}
 	for _, entry := range configured {
+		if entry.Tag == inbound.MixedTag && (config.Mixed != nil || entry.Type == "mixed") {
+			return errors.New("主配置不能占用受管入站标签 mixed-in")
+		}
 		if entry.Type == "ebpf" || entry.Type == "tun" || entry.Tag == inbound.Tag {
 			return &inbound.ValidationError{Diagnostics: []inbound.Diagnostic{{Level: "error", Code: "inbound.static_conflict", Field: "inbounds", Message: "主配置不能重复定义受管 eBPF/TUN 入站或占用 netproxy-in 标签"}}}
 		}

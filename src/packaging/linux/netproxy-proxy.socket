@@ -1,0 +1,11 @@
+[Unit]
+Description=NetProxy local desktop proxy control
+PartOf=netproxyd.service
+Before=netproxyd.service
+
+[Socket]
+ListenStream=/run/netproxy-proxy.sock
+SocketUser=netproxy
+SocketMode=0600
+Accept=yes
+RemoveOnStop=yes

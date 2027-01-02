@@ -293,7 +293,7 @@ func mergeRuntimeStatus(ctx context.Context, options Options, status *Status, st
 		started     serviceapi.StartedAt
 		identityErr error
 	)
-	confirmedIdentity := status.PID != nil && state.PID == int64(*status.PID) && state.CoreStartedAtMillis > 0 && (state.ActiveBackend == "ebpf" || state.ActiveBackend == "tun")
+	confirmedIdentity := status.PID != nil && state.PID == int64(*status.PID) && state.CoreStartedAtMillis > 0 && (state.ActiveBackend == "none" || state.ActiveBackend == "ebpf" || state.ActiveBackend == "tun")
 	if confirmedIdentity {
 		options.CPU.Prime(state)
 		waitGroup.Go(func() { started, identityErr = client.StartedAt(requestContext) })

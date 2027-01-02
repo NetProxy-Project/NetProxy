@@ -223,6 +223,7 @@ fun documentTitle(document: SingBoxDocument): String = when (document.id) {
     "inbound/backend" -> stringResource(Res.string.inbound_backend)
     "inbound/root_policy" -> stringResource(Res.string.inbound_root_processes)
     "inbound/ebpf" -> stringResource(Res.string.ebpf_core_settings)
+    "inbound/mixed" -> stringResource(Res.string.mixed_title)
     "inbound/tun" -> stringResource(Res.string.tun_settings)
     else -> document.entry?.let { stringResource(it.title) } ?: document.filename
 }

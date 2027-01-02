@@ -177,6 +177,9 @@ func applyNetworkPolicy(ctx context.Context, options Options, modes moduleconfig
 		if err != nil {
 			return result, err
 		}
+		if config.Backend == "none" {
+			return applyNetworkMode(ctx, options, modes, result, running)
+		}
 		config, err = config.WithDNSBypass(result.DesiredMode == "Direct")
 		if err != nil {
 			return result, err

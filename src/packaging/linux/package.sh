@@ -46,6 +46,8 @@ else
   core=$(node .github/scripts/build-core.mjs linux "$host/bin/sing-box")
   cp "$core/LICENSE" "$host/SING-BOX-LICENSE.txt"
   install -Dm644 "$pack/netproxyd.service" "$stage/usr/lib/systemd/system/netproxyd.service"
+  install -m644 "$pack"/netproxy-proxy{.socket,@.service} "$stage/usr/lib/systemd/system/"
+  install -m644 "$pack/proxy-session.sh" "$host/"
   install -m755 "$pack"/{postinst,prerm,postrm} "$stage/DEBIAN/"
   if [[ $phase == prepare ]]; then
     # 跨任务传递时保留启动器权限和运行时符号链接。
@@ -57,7 +59,7 @@ sh .github/scripts/stage-web-panel.sh "${2:-src/manager/web/build/dist/wasmJs/pr
 # 同一个包名和服务名，先封装后台，再追加原生管理器。
 for variant in _lite ''; do
   lite=1
-  deps='adduser, init-system-helpers, systemd, libc6'
+  deps='adduser, init-system-helpers, systemd, util-linux, libc6'
   description='NetProxy Lite proxy service with Web panel'
   if [[ -z $variant ]]; then
     lite=0

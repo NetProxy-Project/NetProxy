@@ -168,16 +168,20 @@ fun InboundSettingsScreen(
                 if (state.snapshot != null) {
                     groupedCardSection("general", { stringResource(Res.string.inbound_general) }, (listOfNotNull(
                         CardItem("backend") {
-                            if (tunOnly) BasicComponent(title = stringResource(Res.string.inbound_backend), summary = "TUN")
-                            else OverlayDropdownPreference(
+                            val modes = capabilities?.inboundBackends?.takeIf { it.isNotEmpty() } ?: listOf("ebpf", "tun", "none")
+                            OverlayDropdownPreference(
                                 title = stringResource(Res.string.inbound_backend),
-                                items = listOf("eBPF", "TUN"),
-                                selectedIndex = if (state.backend == "tun") 1 else 0,
+                                items = modes.map { when (it) {
+                                    "tun" -> "TUN"
+                                    "ebpf" -> "eBPF"
+                                    else -> stringResource(Res.string.proxy_mode_off)
+                                } },
+                                selectedIndex = modes.indexOf(state.backend),
                                 enabled = enabled,
-                                onSelectedIndexChange = { viewModel.requestBackend(if (it == 1) "tun" else "ebpf") }
+                                onSelectedIndexChange = { viewModel.requestBackend(modes[it]) }
                             )
                         },
-                        if (capabilities?.appProxy != true) null else CardItem("root_policy") {
+                        if (state.backend == "none" || capabilities?.appProxy != true) null else CardItem("root_policy") {
                             val policies = listOf("default", "include", "exclude")
                             OverlayDropdownPreference(
                                 title = stringResource(Res.string.inbound_root_processes),
@@ -188,7 +192,7 @@ fun InboundSettingsScreen(
                                 onSelectedIndexChange = { viewModel.setRootPolicy(policies[it]) }
                             )
                         },
-                        if (capabilities?.appProxy != true && capabilities?.processProxy != true) null else CardItem("apps") {
+                        if (state.backend == "none" || (capabilities?.appProxy != true && capabilities?.processProxy != true)) null else CardItem("apps") {
                             ArrowPreference(
                                 title = stringResource(Res.string.proxy_apps),
                                 enabled = enabled,
@@ -206,12 +210,13 @@ fun InboundSettingsScreen(
                         }
                     ) else emptyList()).withProgress(applyingField), titleTopPadding =
                         if (showIssue) 20.dp else firstSectionTitleTopPadding)
+                    mixedSection(state, viewModel, capabilities?.systemProxy == true)
                     if (!tunOnly && state.backend == "ebpf") {
                         ebpfForm(state.native, enabled, applyingField, viewModel, ::openField)
-                    } else {
+                    } else if (state.backend == "tun") {
                         tunForm(state.native, enabled, applyingField, capabilities?.tunFields, viewModel, ::openField)
                     }
-                    if (state.choicesError) item("choices_error") {
+                    if (state.choicesError && state.backend != "none") item("choices_error") {
                         StatusCard(stringResource(Res.string.inbound_choices_failed), Modifier.padding(top = 12.dp),
                             summary = stringResource(Res.string.inbound_choices_hint))
                     }

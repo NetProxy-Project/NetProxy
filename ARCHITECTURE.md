@@ -35,7 +35,7 @@ Android action.sh → bin/netproxyd → 启动宿主及核心，或仅切换核�
 | 配置版本 | `Home/config/schema.json` | 由安装包内置的 `defaults/config/schema.json` 初始化，独立于软件版本 |
 | 默认出站模式 | `config/singbox/config.json` 的 `experimental.clash_api.default_mode` | 可选模式来自 route/DNS 规则与默认模式；API 报告运行时实际模式 |
 | 设备统计队列 | `data/telemetry/state.json` | 每日去重和离线队列；设备身份由 Worker 从系统派生，不作为用户配置展示 |
-| 入站与应用策略 | `Home/config/singbox/inbound.json` | backend、root_policy、app 与 eBPF/TUN 原生对象；只生成当前所选入站 |
+| 入站与应用策略 | `Home/config/singbox/inbound.json` | backend、root_policy、app 与 eBPF/TUN 原生对象；透明接管可关闭，独立生成 MIXED |
 | 节点与订阅 | `Home/data/catalog/<group-id>/` | `meta.json` + `provider.json` |
 | sing-box 静态配置 | `Home/config/singbox/config.json` | 单一主配置，支持整份或按顶层字段编辑 |
 | sing-box 运行时配置 | `Home/runtime/` | config.json；可重建，不由客户端编辑或安装保留 |
@@ -163,7 +163,7 @@ stopped -> preparing -> starting -> ready -> stopping -> stopped
 启动流程：
 
 1. 校验二进制、静态配置、Catalog 和活动选择。
-2. 装配主配置、Catalog Provider 与唯一受管入站，生成 `runtime/config.json`。
+2. 装配主配置、Catalog Provider 与已启用的受管入站，生成 `runtime/config.json`。
 3. 运行 sing-box 配置检查。
 4. 启动 sing-box 并等待 Service API 与当前所选入站就绪，记录实际 backend 与实例身份。
 5. 校准实际出站模式，消除缓存覆盖并应用当前网络策略，再写入 `ready_at`。
@@ -178,9 +178,9 @@ eBPF 与 TUN 只负责透明代理入站。停止服务由 sing-box 关闭并清
 ## 入站与应用策略
 
 - eBPF 与 TUN 都是 sing-box 的入站实现，不是独立代理核心。服务、模式和节点切换文案继续使用“服务”或“sing-box”，不要泛化为“eBPF 服务”或“TUN 服务”。
-- `config/singbox/inbound.json` 是 backend、独立 Root 策略、共用 app 策略与两套原生入站参数的唯一事实源，不在 netproxy.json 或客户端偏好中双写。外层固定为 `backend/root_policy/app/ebpf/tun`，两个原生对象的 type 匹配分区、tag 均固定为 `netproxy-in`；主配置不得重复定义受管 eBPF/TUN 或占用该标签。
+- `config/singbox/inbound.json` 是 backend、独立 Root 策略、共用 app 策略与两套原生入站参数的唯一事实源，不在 netproxy.json 或客户端偏好中双写。`backend` 可选 `none`、`tun`、`ebpf`。独立的 `mixed` 管理 `mixed-in`，宿主消费 `enabled` 与 `set_system_proxy`，其余字段交给内核，两个原生对象的 type 匹配分区、tag 均固定为 `netproxy-in`；主配置不得重复定义受管 eBPF/TUN 或占用该标签。
 - `root_policy=default/include/exclude` 独立于 app 开关与名单模式，只投影本机 UID 0，不改原生模板；default 不干预，include 覆盖 UID 0 的原生 UID 排除，exclude 排除 UID 0。空 include 原生表示不限 UID，不得为接管 Root 将其收窄为只含 0；空应用白名单仍可仅接管 Root。原生 include_android_user 通过内核生成排除范围，不能当成 UID include；接管 Root 时该用户范围必须包含用户 0，否则报冲突，不扩大用户范围。仅 eBPF shared 时不应用 Root 策略，也不因该字段变化重载。管理器通用选择即时保存，先提交已确认原生草稿；完整 JSON 编辑入口位于右上角菜单，不在应用列表伪造 Root 条目。
-- 唯一核心运行时配置为 `runtime/config.json`，追加当前选择的一个受管入站。切换不转换或清空另一套参数，失败不自动改用另一后端。
+- 唯一核心运行时配置为 `runtime/config.json`，追加至多一个透明入站和独立的 MIXED。宿主在内核就绪后应用系统代理，停服时仅恢复仍由自己控制的设置。切换不转换或清空另一套参数，失败不自动改用另一后端。
 - 出厂入站默认选择 TUN，用 `include_interface: ["lo"]` 仅接管本机，不扩大到热点或 USB 转发。保留数据升级不覆盖已选后端或两套原生参数；只保留节点与订阅时恢复出厂入站。
 - `ebpf status` 是保存的 eBPF 模板所选能力的预检，TUN 模式也可执行，不代表当前挂载状态。普通 `data.content` 始终是可读诊断，原始 JSON 仅在显式 `--raw` 时作为正文返回；预检通过不能表述为实际接管成功。
 
@@ -212,7 +212,7 @@ Go 生命周期控制器只将 `runtime/config.json` 传给核心。该只读文
 
 宿主目标 `netproxy` 读取或替换完整配置。`netproxy/api`、`netproxy/wifi`、`netproxy/auto_start`、`netproxy/traffic_statistics` 只读写各自的同名顶层字段。完整 revision 跟踪整个文件，分区 revision 只跟踪所属分区，不受其他分区变更影响。同分区冲突返回 `config.conflict`；分区不能删除或包含其他顶层字段，写入只在 `netproxy.json.lock` 内合并最新文件，不维护第二份配置或旧格式别名。
 
-入站目标 `inbound` 替换完整五字段包装；`inbound/backend`、`inbound/root_policy`、`inbound/app`、`inbound/ebpf`、`inbound/tun` 分别使用对应顶层键。分区 revision 只跟踪该分区，完整 revision 跟踪整个文件；入站分区不支持空对象删除，所有写入在同一个配置文件锁内合并最新其他字段。
+入站目标 `inbound` 替换整份受管配置；`inbound/backend`、`inbound/mixed`、`inbound/root_policy`、`inbound/app`、`inbound/ebpf`、`inbound/tun` 分别使用对应顶层键。分区 revision 只跟踪该分区，完整 revision 跟踪整个文件；入站分区不支持空对象删除，所有写入在同一个配置文件锁内合并最新其他字段。
 
 `config list` 的六个入站逻辑目标归类为 `category=inbound`；Prepare JSON 使用 `config` 路径字段与 `backend`。schema=1 字段与类别变化需同步 Shell、Go、Android 与 tests。
 

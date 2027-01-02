@@ -356,7 +356,7 @@ func confirmedConfigBackend(ctx context.Context, options Options) (string, error
 		return "", err
 	}
 	if state.State != "ready" || state.PID <= 0 || state.CoreStartedAtMillis <= 0 ||
-		(state.ActiveBackend != "ebpf" && state.ActiveBackend != "tun") ||
+		(state.ActiveBackend != "none" && state.ActiveBackend != "ebpf" && state.ActiveBackend != "tun") ||
 		configFindProcess(options.SingBoxPath, int(state.PID)) != int(state.PID) {
 		return "", errors.New("无法确认旧 sing-box 实例，拒绝修复运行中的入站配置")
 	}

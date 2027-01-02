@@ -477,6 +477,9 @@ func restoreConfigSnapshot(snapshot configFileSnapshot) error {
 
 func prepareFromConfigJournal(options Options, journal configApplyJournal) PrepareResult {
 	prepared := PrepareResult{Backend: journal.Backend}
+	if config, err := inbound.LoadFor(options.InboundConfig, options.Platform); err == nil {
+		prepared.SystemProxy = config.SystemProxyAddress()
+	}
 	if journal.Mode != "" {
 		module, _ := moduleconfig.LoadModule(options.HostConfig)
 		target := "proxying"

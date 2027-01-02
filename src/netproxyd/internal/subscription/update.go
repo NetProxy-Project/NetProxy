@@ -14,6 +14,7 @@ import (
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/catalog"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/convert"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/fetch"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/provider"
 )
 
@@ -28,6 +29,7 @@ type UpdateOptions struct {
 	Root                string
 	GroupID             string
 	ProgressDir         string
+	RuntimeConfig       string
 	ProxyURL            string
 	UseConfiguredProxy  bool
 	FallbackDirect      bool
@@ -128,15 +130,11 @@ func Update(ctx context.Context, options UpdateOptions) (Result, error) {
 	if err := ValidateSettings(metadata.UpdateInterval, metadata.UpdateViaProxy, metadata.Timeout); err != nil {
 		return Result{}, err
 	}
-	if options.UseConfiguredProxy && options.ProxyURL == "" {
-		switch metadata.UpdateViaProxy {
-		case "always", "auto":
-			options.ProxyURL = "http://127.0.0.1:7080"
-			if metadata.UpdateViaProxy == "auto" {
-				options.FallbackDirect = true
-			}
-		case "never":
-			// 明确直连，不设置代理地址。
+	if options.UseConfiguredProxy && options.ProxyURL == "" && metadata.UpdateViaProxy != "never" {
+		options.ProxyURL = inbound.RuntimeProxyURL(options.RuntimeConfig)
+		options.FallbackDirect = metadata.UpdateViaProxy == "auto"
+		if options.ProxyURL == "" && !options.FallbackDirect {
+			return Result{}, &Error{Code: "subscription.proxy_unavailable", Message: "请先启动服务并启用可在本机访问的混合代理"}
 		}
 	}
 	initialSnapshot := metadata

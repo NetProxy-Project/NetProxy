@@ -16,7 +16,7 @@ data class InboundSnapshot(
     val backend: String,
     val partitions: Map<String, ConfigSnapshot>,
     val status: ServiceStatusSnapshot?,
-    val native: Map<String, JsonObject> = partitions.filterKeys { it in setOf("ebpf", "tun") }.mapValues { (key, snapshot) ->
+    val native: Map<String, JsonObject> = partitions.filterKeys { it in setOf("ebpf", "tun", "mixed") }.mapValues { (key, snapshot) ->
         inboundJson.parseToJsonElement(snapshot.content).jsonObject.objectAt(key)
     }
 ) {
@@ -39,17 +39,19 @@ class InboundRepository(
     private val tunOnly get() = capabilities?.tunOnly == true
 
     suspend fun load(): InboundSnapshot {
-        val sections = when {
-            tunOnly -> listOf("tun")
-            capabilities?.appProxy == false -> listOf("backend", "ebpf", "tun")
-            else -> listOf("backend", "root_policy", "ebpf", "tun")
+        val sections = buildList {
+            add("backend")
+            add("mixed")
+            add("tun")
+            if (!tunOnly) add("ebpf")
+            if (capabilities?.appProxy != false) add("root_policy")
         }
         val partitions = sections.associateWith {
             config.readSnapshot("inbound/$it")
         }
-        val backend = if (tunOnly) "tun" else inboundJson.parseToJsonElement(partitions.getValue("backend").content)
+        val backend = inboundJson.parseToJsonElement(partitions.getValue("backend").content)
             .jsonObject.textAt("backend")
-        check(backend in setOf("ebpf", "tun"))
+        check(backend in setOf("ebpf", "tun", "none"))
         val status = service.status()
         return withContext(Dispatchers.Default) {
             InboundSnapshot(backend, partitions, status).also { if ("root_policy" in sections) check(it.rootPolicy in setOf("default", "include", "exclude")) }
@@ -81,7 +83,7 @@ class InboundRepository(
         val result = config.apply(target, content, revision)
         val after = service.status()
         val expected = requested ?: before.configuredBackend
-        val selectedPartition = target == "inbound/$expected" || target == "inbound/root_policy"
+        val selectedPartition = target == "inbound/$expected" || target == "inbound/root_policy" || target == "inbound/mixed"
         if ((requested != null && after.configuredBackend != requested) ||
             ((requested != null || selectedPartition) && before.mayBeRunning() &&
                 (after.state != "ready" || after.activeBackend != expected))

@@ -32,8 +32,8 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 	if _, err := host.ResolveConfig(options, "netproxy/wifi"); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"inbound/ebpf", "inbound/backend"} {
-		if _, err := host.ResolveConfig(options, name); (err == nil) != (target == platform.Linux) {
+	for _, name := range []string{"inbound/ebpf", "inbound/backend", "inbound/mixed"} {
+		if _, err := host.ResolveConfig(options, name); (err == nil) != (name != "inbound/ebpf" || target == platform.Linux) {
 			t.Fatal(name, err)
 		}
 	}
@@ -52,25 +52,29 @@ func testDesktopHostScope(t *testing.T, target platform.OS) {
 	_, response := resourceRequest(t, server, "GET", "/api/v1/info", "")
 	var info struct {
 		Capabilities struct {
-			Backends  []string `json:"inbound_backends"`
-			Fields    []string `json:"tun_fields"`
-			Redirect  bool     `json:"tun_auto_redirect"`
-			Apps      bool     `json:"app_proxy"`
-			Processes bool     `json:"process_proxy"`
-			Network   bool     `json:"network_matching"`
-			Start     bool     `json:"auto_start"`
+			Backends    []string `json:"inbound_backends"`
+			Fields      []string `json:"tun_fields"`
+			Redirect    bool     `json:"tun_auto_redirect"`
+			SystemProxy *bool    `json:"system_proxy"`
+			Apps        bool     `json:"app_proxy"`
+			Processes   bool     `json:"process_proxy"`
+			Network     bool     `json:"network_matching"`
+			Start       bool     `json:"auto_start"`
 		} `json:"capabilities"`
 	}
 	if err := json.Unmarshal(response.Data, &info); err != nil {
 		t.Fatal(err)
 	}
 	c := info.Capabilities
+	if c.SystemProxy == nil || (target == platform.Windows && !*c.SystemProxy) {
+		t.Fatal("系统代理能力声明不正确", c)
+	}
 	if !slices.Contains(c.Fields, "address") || slices.Contains(c.Fields, "route_address_set") ||
 		slices.Contains(c.Fields, "include_mac_address") || c.Redirect != (target == platform.Linux) ||
 		slices.Contains(c.Fields, "auto_redirect") != c.Redirect {
 		t.Fatal("受管 TUN 字段与平台不一致", c)
 	}
-	if !slices.Contains(c.Backends, "tun") || slices.Contains(c.Backends, "ebpf") != (target == platform.Linux) || c.Apps || !c.Processes || !c.Network || !c.Start {
+	if !slices.Contains(c.Backends, "none") || !slices.Contains(c.Backends, "tun") || slices.Contains(c.Backends, "ebpf") != (target == platform.Linux) || c.Apps || !c.Processes || !c.Network || !c.Start {
 		t.Fatal("桌面端能力声明与路由不一致", c)
 	}
 	for _, test := range []struct {

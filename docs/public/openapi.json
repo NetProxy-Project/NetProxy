@@ -134,7 +134,7 @@
                     "pid": 1234,
                     "platform": "android",
                     "core": { "version": "1.15.0-beta.6-reF1nd", "arch": "arm64", "tags": ["with_quic", "with_utls", "with_ebpf"] },
-                    "capabilities": { "inbound_backends": ["ebpf", "tun"], "app_proxy": true, "process_proxy": false, "network_matching": true, "auto_start": true, "tun_auto_redirect": true },
+                    "capabilities": { "inbound_backends": ["ebpf", "tun", "none"], "app_proxy": true, "process_proxy": false, "system_proxy": true, "network_matching": true, "auto_start": true, "tun_auto_redirect": true },
                     "memory": {
                       "heap_alloc_bytes": 0,
                       "heap_inuse_bytes": 0,
@@ -4493,13 +4493,14 @@
           "capabilities": {
             "type": "object",
             "description": "客户端按当前宿主实际支持的能力展示功能，不根据操作系统名称推断。",
-            "required": ["inbound_backends", "app_proxy", "process_proxy", "network_matching", "auto_start", "tun_auto_redirect"],
+            "required": ["inbound_backends", "app_proxy", "process_proxy", "system_proxy", "network_matching", "auto_start", "tun_auto_redirect"],
             "properties": {
-              "inbound_backends": { "type": "array", "items": { "type": "string", "enum": ["ebpf", "tun"] }, "minItems": 1, "uniqueItems": true },
+              "inbound_backends": { "type": "array", "items": { "type": "string", "enum": ["ebpf", "tun", "none"] }, "minItems": 1, "uniqueItems": true },
               "app_proxy": { "type": "boolean" },
               "process_proxy": { "type": "boolean" },
               "network_matching": { "type": "boolean" },
               "auto_start": { "type": "boolean" },
+              "system_proxy": { "type": "boolean", "description": "宿主当前是否支持设置系统代理，与 MIXED 是否启用无关。" },
               "tun_auto_redirect": { "type": "boolean" },
               "tun_fields": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "minItems": 1, "description": "受管 TUN 允许的字段。省略表示不额外限制内核原生字段。" }
             }

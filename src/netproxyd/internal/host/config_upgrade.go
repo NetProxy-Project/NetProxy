@@ -4,22 +4,22 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/inbound"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
 )
 
 // 安装预检只转换隔离副本；新版宿主恢复事务后才原子更新持久配置。
 func upgradeCoreConfig(ctx context.Context, options *Options, preview string) error {
-	files := []string{paths.SingBoxConfig(options.SingBoxDir)}
-	if options.Platform != platform.Windows {
-		files = append(files, options.InboundConfig)
-	}
+	mainPath := paths.SingBoxConfig(options.SingBoxDir)
+	files := []string{options.InboundConfig, mainPath}
 	_, release, err := lockConfigFiles(ctx, *options, files...)
 	if err != nil {
 		return err
@@ -27,6 +27,7 @@ func upgradeCoreConfig(ctx context.Context, options *Options, preview string) er
 	defer release()
 	// 两份配置都通过迁移检查后再写入，避免某个字段冲突时只更新了一份。
 	changes := make(map[string][]byte)
+	original := make(map[string][]byte)
 	for _, path := range files {
 		content, err := os.ReadFile(path)
 		if os.IsNotExist(err) {
@@ -35,6 +36,7 @@ func upgradeCoreConfig(ctx context.Context, options *Options, preview string) er
 		if err != nil {
 			return err
 		}
+		original[path] = content
 		inbound := path == options.InboundConfig
 		var next []byte
 		if inbound && options.Platform == platform.Linux {
@@ -45,11 +47,22 @@ func upgradeCoreConfig(ctx context.Context, options *Options, preview string) er
 		if err != nil {
 			return fmt.Errorf("升级 %s 失败: %w", filepath.Base(path), err)
 		}
+		if next != nil {
+			changes[path] = next
+			original[path] = next
+		}
+	}
+	if err := migrateMixed(original, changes, mainPath, options.InboundConfig); err != nil {
+		return err
+	}
+	// 先写入站再删除主配置中的旧项，中断后可按内容相等安全续写。
+	for _, path := range files {
+		next := changes[path]
 		if next == nil {
 			continue
 		}
 		if preview != "" {
-			if inbound {
+			if path == options.InboundConfig {
 				options.InboundConfig = filepath.Join(preview, "inbound.json")
 				path = options.InboundConfig
 			} else {
@@ -57,14 +70,75 @@ func upgradeCoreConfig(ctx context.Context, options *Options, preview string) er
 				path = paths.SingBoxConfig(options.SingBoxDir)
 			}
 		}
-		changes[path] = next
-	}
-	for path, next := range changes {
+
 		if err := writeConfigAtomic(path, next, 0600); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func migrateMixed(files, changes map[string][]byte, mainPath, inboundPath string) error {
+	if files[mainPath] == nil || files[inboundPath] == nil {
+		return nil
+	}
+	main, err := configObject(files[mainPath])
+	if err != nil || main["inbounds"] == nil {
+		return err
+	}
+	var items []jsontext.Value
+	if err := json.Unmarshal(main["inbounds"], &items); err != nil {
+		return err
+	}
+	var mixed jsontext.Value
+	for i, raw := range items {
+		var id struct {
+			Type string `json:"type"`
+			Tag  string `json:"tag"`
+		}
+		if json.Unmarshal(raw, &id) != nil || id.Type != "mixed" || id.Tag != inbound.MixedTag {
+			continue
+		}
+		if mixed != nil {
+			return fmt.Errorf("主配置存在多个 mixed-in 入站")
+		}
+		fields, err := configObject(raw)
+		if err != nil {
+			return err
+		}
+		delete(fields, "tag")
+		delete(fields, "type")
+		fields["enabled"] = jsontext.Value("true")
+		if fields["listen"] == nil {
+			fields["listen"] = jsontext.Value(`"127.0.0.1"`)
+		}
+		mixed, err = json.Marshal(fields, json.Deterministic(true))
+		if err != nil {
+			return err
+		}
+		items[i] = nil
+	}
+	if mixed == nil {
+		return nil
+	}
+	managed, err := configObject(files[inboundPath])
+	if err != nil {
+		return err
+	}
+	if old := managed["mixed"]; old != nil && (old.Compact() != nil || !bytes.Equal(old, mixed)) {
+		return fmt.Errorf("主配置的 mixed-in 与入站设置冲突，请保留一份")
+	}
+	managed["mixed"] = mixed
+	changes[inboundPath], err = json.Marshal(managed, json.Deterministic(true), jsontext.WithIndent("  "))
+	if err != nil {
+		return err
+	}
+	main["inbounds"], err = json.Marshal(slices.DeleteFunc(items, func(v jsontext.Value) bool { return v == nil }))
+	if err != nil {
+		return err
+	}
+	changes[mainPath], err = json.Marshal(main, json.Deterministic(true), jsontext.WithIndent("  "))
+	return err
 }
 
 // 已安装的 Linux 配置只补缺失的分区，不改变后端和用户的 TUN 参数。

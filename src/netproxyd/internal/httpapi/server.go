@@ -29,6 +29,7 @@ import (
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/logfile"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/paths"
 	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/platform"
+	"github.com/NetProxy-Project/NetProxy/src/netproxyd/internal/systemproxy"
 )
 
 const (
@@ -432,6 +433,7 @@ func (s *Server) info(ctx context.Context, r *http.Request) (contract.Result, er
 	android := s.options.Platform == platform.Android
 	backends := []string{"tun"}
 	capabilities := map[string]any{"app_proxy": android, "process_proxy": s.options.Platform.Desktop(), "network_matching": true, "auto_start": true,
+		"system_proxy":      s.options.Platform != platform.Linux || systemproxy.Supported(ctx),
 		"tun_auto_redirect": s.options.Platform.AutoRedirect()}
 	if android || s.options.Platform == platform.Linux {
 		backends = []string{"ebpf", "tun"}
@@ -439,7 +441,7 @@ func (s *Server) info(ctx context.Context, r *http.Request) (contract.Result, er
 	if !android {
 		capabilities["tun_fields"] = inbound.TUNFields(s.options.Platform)
 	}
-	capabilities["inbound_backends"] = backends
+	capabilities["inbound_backends"] = append(backends, "none")
 	data := map[string]any{"api_version": 1, "version": s.version,
 		"memory": map[string]uint64{"heap_alloc_bytes": memory[0].Value.Uint64(), "heap_inuse_bytes": memory[0].Value.Uint64() + memory[1].Value.Uint64(),
 			"heap_released_bytes": memory[2].Value.Uint64(), "stack_inuse_bytes": memory[3].Value.Uint64()},

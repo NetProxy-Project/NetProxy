@@ -21,9 +21,14 @@ class InboundEditorSchemaTest {
     private val schema = testEditorSchema(source)
     private fun validator(target: String) = SingBoxSchemaValidator(schema.forDocument(target), localizedSchemaText(""))
 
-    @Test fun fullWrapperRequiresExactlyFiveFields() = runBlocking {
+    @Test fun fullWrapperAcceptsOptionalMixedPartition() = runBlocking {
         val value = """{"backend":"ebpf","root_policy":"default","app":$app,"ebpf":$ebpf,"tun":$tun}"""
         assertEquals(SingBoxSchemaValidationResult.Valid, validator("inbound").validate(value))
+        val mixed = """{"enabled":true,"listen":"127.0.0.1","listen_port":7080,"set_system_proxy":false}"""
+        assertEquals(SingBoxSchemaValidationResult.Valid, validator("inbound/mixed").validate("""{"mixed":$mixed}"""))
+        assertEquals(SingBoxSchemaValidationResult.Valid, validator("inbound").validate(
+            """{"backend":"none","mixed":$mixed,"root_policy":"include","app":$app,"ebpf":$ebpf,"tun":$tun}"""))
+        assertTrue(validator("inbound/mixed").validate("""{"mixed":{"enabled":true,"tag":"custom"}}""") is SingBoxSchemaValidationResult.Invalid)
         val parsed = singBoxSchemaJson.parseToJsonElement(value).jsonObject
         for (field in parsed.keys) {
             assertTrue(validator("inbound").validate(JsonObject(parsed - field).toString()) is SingBoxSchemaValidationResult.Invalid)

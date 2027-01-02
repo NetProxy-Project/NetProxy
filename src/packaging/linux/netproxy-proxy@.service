@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply NetProxy settings in the active desktop session
+
+[Service]
+Type=exec
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=7s
+NoNewPrivileges=yes
+ExecStart=/bin/sh /opt/netproxy/host/proxy-session.sh

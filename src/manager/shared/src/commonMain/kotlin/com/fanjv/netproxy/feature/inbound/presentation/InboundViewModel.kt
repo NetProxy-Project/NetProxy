@@ -95,13 +95,13 @@ class InboundViewModel(
 
     fun requestBackend(backend: String) {
         if (!state.value.editable || state.value.isSaving) return
-        require(backend in setOf("ebpf", "tun"))
+        require(backend in setOf("ebpf", "tun", "none"))
         mutate("backend", write = {
             applyPending()
             val status = repository.status()
             if (status.requiresBackendSwitch(backend)) {
                 if (viewModelScope.isActive) mutableState.update { it.copy(pendingBackend = backend) }
-            } else if (backend != state.value.backend) applyChoice("backend", backend)
+            } else if (backend != state.value.backend) applyChoice("backend", JsonPrimitive(backend))
             else mutableState.update { it.copy(snapshot = it.snapshot?.copy(status = status)) }
         }, afterWrite = ::restoreFailedBackend)
     }
@@ -110,7 +110,7 @@ class InboundViewModel(
     fun confirmBackendSwitch() {
         val backend = state.value.pendingBackend ?: return
         cancelBackendSwitch()
-        mutate("backend", write = { applyChoice("backend", backend, confirmed = true) }, afterWrite = ::restoreFailedBackend)
+        mutate("backend", write = { applyChoice("backend", JsonPrimitive(backend), confirmed = true) }, afterWrite = ::restoreFailedBackend)
     }
 
     fun setRootPolicy(policy: String) {
@@ -118,7 +118,7 @@ class InboundViewModel(
         if (!state.value.editable || state.value.isSaving || policy == state.value.snapshot?.rootPolicy) return
         mutate("root_policy", write = {
             applyPending()
-            applyChoice("root_policy", policy)
+            applyChoice("root_policy", JsonPrimitive(policy))
         })
     }
 
@@ -173,8 +173,8 @@ class InboundViewModel(
         while (true) {
             val current = state.value
             val partition = current.backend
-            val snapshot = current.snapshot!!.partitions.getValue(partition)
             val saved = if (drain) current.draft ?: break else requestedNative ?: break
+            val snapshot = current.snapshot!!.partitions.getValue(partition)
             requestedNative = null
             if (saved == current.snapshot.native.getValue(partition)) continue
             val content = inboundJson.encodeToString(JsonObject(mapOf(partition to saved)))
@@ -190,25 +190,37 @@ class InboundViewModel(
         }
     }
 
-    private suspend fun applyChoice(partition: String, value: String, confirmed: Boolean = false) {
+    fun setMixed(value: JsonObject, revision: String) {
+        if (!state.value.editable || state.value.isSaving) return
+        mutate("mixed", write = {
+            applyPending()
+            if (state.value.snapshot?.partitions?.get("mixed")?.revision != revision) {
+                throw ModuleApiException("config.conflict", "混合代理配置已更改")
+            }
+            applyChoice("mixed", value)
+        })
+    }
+
+    private suspend fun applyChoice(partition: String, value: JsonElement, confirmed: Boolean = false) {
         val snapshot = state.value.snapshot!!.partitions.getValue(partition)
-        val content = inboundJson.encodeToString(JsonObject(mapOf(partition to JsonPrimitive(value))))
+        val content = inboundJson.encodeToString(JsonObject(mapOf(partition to value)))
         val draft = InboundDraft(partition, ConfigSnapshot(content, snapshot.revision))
         try {
             val result = repository.apply("inbound/$partition", content, snapshot.revision, confirmed)
             mutableState.update { current ->
                 val previous = current.snapshot!!
                 current.copy(snapshot = previous.copy(
-                    backend = if (partition == "backend") value else previous.backend,
+                    backend = if (partition == "backend") (value as JsonPrimitive).content else previous.backend,
+                    native = if (partition == "mixed") previous.native + (partition to value as JsonObject) else previous.native,
                     partitions = previous.partitions + (partition to ConfigSnapshot(content, result.revision)),
                     status = result.status
                 ))
             }
         } catch (error: InboundSwitchConfirmationRequired) {
-            if (viewModelScope.isActive) mutableState.update { it.copy(pendingBackend = value) }
+            if (viewModelScope.isActive) mutableState.update { it.copy(pendingBackend = (value as JsonPrimitive).content) }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            mutableState.update { it.copy(failedDraft = draft) }
+            if (partition != "mixed") mutableState.update { it.copy(failedDraft = draft) }
             throw error
         }
     }
