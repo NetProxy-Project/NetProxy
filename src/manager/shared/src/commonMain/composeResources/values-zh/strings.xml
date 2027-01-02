@@ -73,8 +73,6 @@
 
     <!-- Dashboard -->
     <string name="dashboard">仪表盘</string>
-    <string name="dashboard_new_year">新年快乐</string>
-    <string name="dashboard_fireworks">绽放烟花</string>
     <string name="service_status">服务状态</string>
     <string name="service_stopped">服务未开启</string>
     <string name="service_starting">正在启动服务…</string>

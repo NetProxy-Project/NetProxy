@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.core.ui.component.LocalManagerWindow
 import com.fanjv.netproxy.core.ui.component.ManagerReadablePane
 import com.fanjv.netproxy.core.ui.component.ManagerWindow
-import com.fanjv.netproxy.core.ui.theme.homeSurface
 import com.fanjv.netproxy.core.ui.component.glassBackdrop
 import com.fanjv.netproxy.core.ui.component.glassNavigationItems
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
@@ -51,8 +50,8 @@ internal fun ManagerHomeScaffold(
     content: @Composable (Modifier, Dp) -> Unit,
 ) {
     val compact = LocalManagerWindow.current == ManagerWindow.Compact
-    val backdrop = if (compact) rememberBlurBackdrop(homeSurface()) else null
-    Scaffold(containerColor = homeSurface(), bottomBar = {
+    val backdrop = if (compact) rememberBlurBackdrop() else null
+    Scaffold(bottomBar = {
         if (compact) {
             GlassNavigationBar(
                 items = destinations.glassNavigationItems(),

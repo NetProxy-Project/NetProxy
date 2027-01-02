@@ -67,8 +67,6 @@
     <string name="source_label">Origem</string>
     <string name="destination_label">Destino</string>
     <string name="dashboard">Painel</string>
-    <string name="dashboard_new_year">Feliz Ano Novo</string>
-    <string name="dashboard_fireworks">Lançar fogo de artifício</string>
     <string name="service_status">Estado do serviço</string>
     <string name="service_stopped">O serviço está parado</string>
     <string name="service_starting">A iniciar o serviço…</string>

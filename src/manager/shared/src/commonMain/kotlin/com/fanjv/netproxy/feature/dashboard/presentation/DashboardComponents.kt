@@ -48,7 +48,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fanjv.netproxy.core.ui.component.AppContentCard
-import com.fanjv.netproxy.core.ui.theme.LocalNewYear
 import com.fanjv.netproxy.shared.resources.Res
 import com.fanjv.netproxy.shared.resources.dashboard_download
 import com.fanjv.netproxy.shared.resources.dashboard_upload
@@ -60,10 +59,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
-private val DownloadColor: Color
-    @Composable get() = if (LocalNewYear.current != null) Color(0xFFFFD36D) else Color(0xFF2196F3)
-private val UploadColor: Color
-    @Composable get() = if (LocalNewYear.current != null) Color(0xFF8AECDA) else Color(0xFF4CAF50)
+private val DownloadColor = Color(0xFF2196F3)
+private val UploadColor = Color(0xFF4CAF50)
 
 /** 服务状态、实时速率与最近流量趋势。 */
 @Composable
@@ -163,14 +160,12 @@ private fun SpeedChart(
         )
     }
     val gridColor = colorScheme.onSurfaceVariantActions.copy(alpha = 0.12f)
-    val download = DownloadColor
-    val upload = UploadColor
     Spacer(modifier.drawWithCache {
         val line = Path()
         val fill = Path()
         val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val down = Brush.verticalGradient(listOf(download.copy(alpha = 0.25f), Color.Transparent))
-        val up = Brush.verticalGradient(listOf(upload.copy(alpha = 0.15f), Color.Transparent))
+        val down = Brush.verticalGradient(listOf(DownloadColor.copy(alpha = 0.25f), Color.Transparent))
+        val up = Brush.verticalGradient(listOf(UploadColor.copy(alpha = 0.15f), Color.Transparent))
         // 在绘制阶段读取动画进度，避免每帧重组和创建两组插值点。
         onDrawBehind {
             for (index in 1..3) {
@@ -203,8 +198,8 @@ private fun SpeedChart(
                 drawPath(fill, brush)
                 drawPath(line, color, style = stroke)
             }
-            drawSeries(from.download, to.download, download, down)
-            drawSeries(from.upload, to.upload, upload, up)
+            drawSeries(from.download, to.download, DownloadColor, down)
+            drawSeries(from.upload, to.upload, UploadColor, up)
         }
     })
 }

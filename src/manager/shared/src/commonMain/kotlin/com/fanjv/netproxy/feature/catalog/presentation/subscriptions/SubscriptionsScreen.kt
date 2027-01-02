@@ -1,7 +1,5 @@
 package com.fanjv.netproxy.feature.catalog.presentation.subscriptions
 
-import com.fanjv.netproxy.core.ui.theme.homeSurface
-
 import com.fanjv.netproxy.core.ui.component.StatusCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,7 +107,7 @@ fun SubscriptionsScreen(
     val snackbarHostState = rememberAppSnackbarHostState()
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-    val backdrop = rememberBlurBackdrop(homeSurface())
+    val backdrop = rememberBlurBackdrop()
     var showAddActions by remember { mutableStateOf(false) }
     var createGroup by remember { mutableStateOf(false) }
     var addNode by remember { mutableStateOf(false) }
@@ -162,7 +160,6 @@ fun SubscriptionsScreen(
     )))
     ManagerMenu(actions, stringResource(Res.string.common_add), MiuixIcons.Symbol.Add.toImageVector()) { addButton ->
         Scaffold(
-            containerColor = homeSurface(),
             snackbarHost = {
                 AppSnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomPadding))
             },

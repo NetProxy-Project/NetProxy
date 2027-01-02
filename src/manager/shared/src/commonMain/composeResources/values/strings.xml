@@ -67,8 +67,6 @@
     <string name="source_label">Source</string>
     <string name="destination_label">Destination</string>
     <string name="dashboard">Dashboard</string>
-    <string name="dashboard_new_year">Happy New Year</string>
-    <string name="dashboard_fireworks">Launch fireworks</string>
     <string name="service_status">Service status</string>
     <string name="service_stopped">Service is stopped</string>
     <string name="service_starting">Starting service…</string>

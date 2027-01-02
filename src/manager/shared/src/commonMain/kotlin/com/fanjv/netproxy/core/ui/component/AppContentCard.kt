@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.compositeOver
@@ -15,7 +14,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fanjv.netproxy.core.ui.theme.LocalNewYear
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
@@ -38,11 +36,7 @@ fun AppContentCard(
 ) {
     val radius = contentCardRadius(cornerRadius)
     val glass = LocalGlassCards.current
-    val surface = when {
-        glass -> GlassCardDefaults.color()
-        LocalNewYear.current != null -> colorScheme.surfaceContainer.copy(alpha = 0.88f)
-        else -> colorScheme.surfaceContainer
-    }
+    val surface = if (glass) GlassCardDefaults.color() else colorScheme.surfaceContainer
     val fill = if (selected) colorScheme.primary.copy(alpha = 0.14f).compositeOver(surface) else surface
     val rim = if (selected) colorScheme.primary.copy(alpha = 0.55f) else contentCardRim()
     Card(
@@ -60,8 +54,7 @@ fun AppContentCard(
 }
 
 @Composable
-private fun contentCardRim(): Color = if (LocalNewYear.current == null) colorScheme.onSurface.copy(alpha = 0.09f)
-    else Color(0x70FFBF6E)
+private fun contentCardRim(): Color = colorScheme.onSurface.copy(alpha = 0.09f)
 
 // Card 在传入的 modifier 之后绘制不透明背景，描边必须在内容绘制后叠加。
 @Composable
@@ -73,7 +66,6 @@ internal fun Modifier.contentCardBorder(
     last: Boolean = true,
 ): Modifier {
     val smooth = isSquircleEnabled()
-    val gilded = LocalNewYear.current != null && first && last
     return drawWithCache {
         val px = width.toPx()
         if (!first && !last) {
@@ -96,20 +88,9 @@ internal fun Modifier.contentCardBorder(
             addSquircleRect(size.width - px, end - y, top, top, bottom, bottom, squircleEnabled = smooth)
             translate(Offset(inset, y))
         }
-        val light = if (gilded) Brush.linearGradient(
-            0f to Color(0x26FFAB77), 0.48f to Color(0x04FFBE81), 1f to Color(0x10FF6264),
-        ) else null
-        val edge = if (gilded) Brush.linearGradient(
-            0f to Color(0xC4FFE198), 0.36f to color, 0.84f to Color(0x3BFFA474), 1f to color,
-        ) else null
         onDrawWithContent {
             drawContent()
-            clipRect {
-                if (light != null && edge != null) {
-                    drawPath(path, light)
-                    drawPath(path, edge, style = stroke)
-                } else drawPath(path, color, style = stroke)
-            }
+            clipRect { drawPath(path, color, style = stroke) }
         }
     }
 }

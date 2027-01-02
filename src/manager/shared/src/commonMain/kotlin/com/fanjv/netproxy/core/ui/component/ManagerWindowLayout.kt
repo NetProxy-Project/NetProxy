@@ -30,8 +30,6 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import com.fanjv.netproxy.navigation.AppDestination
-import com.fanjv.netproxy.core.ui.theme.LocalNewYear
-import com.fanjv.netproxy.core.ui.theme.NewYearLandscape
 import com.fanjv.netproxy.navigation.MainPagerState
 import com.fanjv.netproxy.navigation.Navigator
 import com.fanjv.netproxy.navigation.Route
@@ -159,7 +157,6 @@ internal fun managerPaneInsets(reserveTop: Boolean = true): Modifier {
 internal fun ManagerPageFrame(primary: Boolean = false, content: @Composable () -> Unit) {
     // 转场覆盖整个窗口，只为前景内容保留导航空间。
     Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
-        if (primary && LocalNewYear.current != null) NewYearLandscape()
         Box(Modifier.fillMaxSize().then(managerPaneInsets(reserveTop = !primary)).clipToBounds()) { content() }
     }
 }

@@ -67,8 +67,6 @@
     <string name="source_label">Источник</string>
     <string name="destination_label">Назначение</string>
     <string name="dashboard">Обзор</string>
-    <string name="dashboard_new_year">С Новым годом!</string>
-    <string name="dashboard_fireworks">Запустить фейерверк</string>
     <string name="service_status">Состояние службы</string>
     <string name="service_stopped">Служба остановлена</string>
     <string name="service_starting">Запуск службы…</string>

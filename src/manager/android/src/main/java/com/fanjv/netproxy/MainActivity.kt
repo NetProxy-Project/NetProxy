@@ -5,13 +5,13 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fanjv.netproxy.core.module.HostAccessViewModel
-import com.fanjv.netproxy.core.ui.theme.isInDarkTheme
 import com.fanjv.netproxy.feature.catalog.presentation.subscriptions.rememberNodePicker
 import com.fanjv.netproxy.feature.logs.presentation.androidReportActions
 
@@ -36,6 +36,13 @@ class MainActivity : ComponentActivity() {
 
         val app = (application as NetProxyApplication).container
         setContent {
+            val darkMode = isSystemInDarkTheme()
+            SideEffect {
+                WindowInsetsControllerCompat(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkMode
+                    isAppearanceLightNavigationBars = !darkMode
+                }
+            }
             val access = viewModel { HostAccessViewModel(app.moduleEnvironment) }
             access.RefreshOnResume()
             NetProxyApp(
@@ -48,16 +55,6 @@ class MainActivity : ComponentActivity() {
                 readConnection = app::readConnection,
                 filePicker = { rememberNodePicker(it) },
                 reportActions = { androidReportActions(app.logRepository, it) },
-                windowChrome = {
-                    val darkMode = isInDarkTheme()
-                    SideEffect {
-                        WindowInsetsControllerCompat(window, window.decorView).apply {
-                            isAppearanceLightStatusBars = !darkMode
-                            isAppearanceLightNavigationBars = !darkMode
-                        }
-                    }
-                    null
-                },
             )
         }
     }

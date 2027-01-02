@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,11 +39,6 @@ import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.module.ApiConnectionState
 import com.fanjv.netproxy.core.module.HostAvailability
 import com.fanjv.netproxy.core.ui.component.AppContentCard
-import com.fanjv.netproxy.core.ui.component.LocalManagerWindow
-import com.fanjv.netproxy.core.ui.component.ManagerWindow
-import com.fanjv.netproxy.core.ui.component.managerRailExpanded
-import com.fanjv.netproxy.core.ui.theme.LocalNewYear
-import com.fanjv.netproxy.core.ui.theme.homeSurface
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
@@ -80,9 +73,7 @@ fun CatalogDashboardContent(
     val snackbarHostState = rememberAppSnackbarHostState()
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-    val backdrop = rememberBlurBackdrop(homeSurface())
-    val newYear = LocalNewYear.current
-    var fireworks by remember { mutableStateOf(0) }
+    val backdrop = rememberBlurBackdrop()
     var detail by remember { mutableStateOf<String?>(null) }
 
     SnackbarNoticeEffect(
@@ -103,18 +94,11 @@ fun CatalogDashboardContent(
     detail?.let { message -> ErrorDetails(message) { detail = null } }
 
     Scaffold(
-        containerColor = homeSurface(),
         snackbarHost = {
             AppSnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomPadding))
         },
         topBar = {
-            if (newYear != null) {
-                if (LocalManagerWindow.current != ManagerWindow.Compact && !managerRailExpanded()) {
-                    Spacer(Modifier.height(60.dp))
-                } else {
-                    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                }
-            } else BlurredBar(backdrop) {
+            BlurredBar(backdrop) {
                 TopAppBar(
                     title = stringResource(Res.string.dashboard),
                     scrollBehavior = scrollBehavior,
@@ -132,13 +116,10 @@ fun CatalogDashboardContent(
                     .scrollEndHaptic()
                     .appBarOverscroll(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .padding(horizontal = if (newYear == null) 12.dp else 0.dp),
-                contentPadding = innerPadding.pageListPadding(bottomPadding, horizontal = if (newYear == null) 0.dp else 12.dp),
+                    .padding(horizontal = 12.dp),
+                contentPadding = innerPadding.pageListPadding(bottomPadding),
                 overscrollEffect = null
             ) {
-                if (newYear != null) {
-                    item(key = "new-year") { NewYearHeader(newYear) { fireworks++ } }
-                }
                 if (state.connection != null && !state.connected) {
                     item {
                         StatusCard(
@@ -237,7 +218,6 @@ fun CatalogDashboardContent(
                     }
                 }
             }
-            if (newYear != null) NewYearFireworks(newYear, fireworks)
         }
     }
 }
@@ -257,7 +237,6 @@ private fun SystemStatsSection(cpuUsage: Float?, memoryUsage: Float?) {
             modifier = Modifier.weight(1f),
             title = stringResource(Res.string.mem_usage),
             value = memoryUsage?.let { "${formatOneDecimal(it.toDouble())}%" } ?: "—",
-            moon = true,
         )
     }
 }
@@ -267,26 +246,22 @@ private fun ResourceUsageCard(
     modifier: Modifier,
     title: String,
     value: String,
-    moon: Boolean = false,
 ) {
-    val holiday = LocalNewYear.current != null
     AppContentCard(
         modifier = modifier,
-        insideMargin = PaddingValues(0.dp)
+        insideMargin = PaddingValues(16.dp)
     ) {
-        Column(Modifier.fillMaxWidth().then(if (holiday) Modifier.goldenTide(moon) else Modifier).padding(16.dp)) {
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.body2,
-                color = colorScheme.onSurface,
-            )
-            Text(
-                text = value,
-                modifier = Modifier.padding(top = 8.dp),
-                style = MiuixTheme.textStyles.headline1,
-                color = if (holiday) colorScheme.primary else colorScheme.onSurfaceVariantSummary,
-            )
-        }
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.body2,
+            color = colorScheme.onSurface,
+        )
+        Text(
+            text = value,
+            modifier = Modifier.padding(top = 8.dp),
+            style = MiuixTheme.textStyles.headline1,
+            color = colorScheme.onSurfaceVariantSummary,
+        )
     }
 }
 

@@ -47,9 +47,7 @@ import com.fanjv.netproxy.core.ui.component.HostPage
 import com.fanjv.netproxy.core.ui.component.managerWindow
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.theme.AppThemeDefaults
-import com.fanjv.netproxy.core.ui.theme.LocalNewYear
 import com.fanjv.netproxy.core.ui.theme.NetProxyTheme
-import com.fanjv.netproxy.core.ui.theme.rememberNewYear
 import com.fanjv.netproxy.feature.about.presentation.AboutScreenActions
 import com.fanjv.netproxy.feature.about.presentation.AboutScreenMiuix
 import com.fanjv.netproxy.feature.apps.presentation.AppsScreen
@@ -147,7 +145,6 @@ fun NetProxyApp(
         LocalDensity provides density,
         LocalManagerWindow provides layout,
         LocalHostAvailability provides availability,
-        LocalNewYear provides rememberNewYear(),
     ) {
         NetProxyTheme(
             miuixMonet = theme.miuixMonet,
