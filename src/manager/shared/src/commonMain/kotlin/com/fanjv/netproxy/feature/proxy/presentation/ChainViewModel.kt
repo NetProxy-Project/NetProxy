@@ -48,7 +48,7 @@ internal class ChainViewModel(
 
     fun edit(item: ProxyChain? = null, duplicate: Boolean = false, first: ChainHop? = null) {
         val current = state.value
-        if (current.saving || current.conflict) return
+        if (current.saving || current.conflict || current.draft != null) return
         val draft = item ?: ProxyChain("", listOf(first ?: ChainHop(""), ChainHop("")))
         mutable.value = ChainState(current.document,
             if (duplicate) draft.copy(tag = "") else draft, item.takeUnless { duplicate })
@@ -58,7 +58,9 @@ internal class ChainViewModel(
 
     fun change(draft: ProxyChain) {
         val current = state.value
-        if (!current.saving && !current.conflict) mutable.value = current.copy(draft = draft, error = UiText.Empty)
+        if (current.draft != null && !current.saving && !current.conflict) {
+            mutable.value = current.copy(draft = draft, error = UiText.Empty)
+        }
     }
 
     fun save(delete: ProxyChain? = null) {

@@ -177,7 +177,6 @@ fun InboundSettingsScreen(
                     }
                 ) else emptyList()).withProgress(applyingField), titleTopPadding =
                     if (showIssue) 20.dp else firstSectionTitleTopPadding)
-                mixedSection(state, viewModel, capabilities?.systemProxy == true)
                 if (!tunOnly && state.backend == "ebpf") {
                     ebpfForm(state.native, enabled, applyingField, viewModel, ::openField)
                 } else if (state.backend == "tun") {
@@ -187,6 +186,7 @@ fun InboundSettingsScreen(
                     StatusCard(stringResource(Res.string.inbound_choices_failed), Modifier.padding(top = 12.dp),
                         summary = stringResource(Res.string.inbound_choices_hint))
                 }
+                mixedSection(state, viewModel, capabilities?.systemProxy == true)
             }
         }
     }

@@ -5,9 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,24 +36,55 @@ import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.ArrowUp
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private enum class ChainPageKey : NavKey { List, Editor }
 
 @Composable
 internal fun ChainScreen(model: ChainViewModel, close: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
+    PlatformBackHandler(state.saving) {}
+    val direct = model.seed != null
     val editing = state.draft != null
-    val back = {
-        if (!state.saving) {
-            if (editing && model.seed == null) model.cancel() else close()
+    val stack = remember(model) {
+        navBackStackOf().apply {
+            if (!direct) add(ChainPageKey.List)
+            if (direct || editing) add(ChainPageKey.Editor)
         }
     }
-    PlatformBackHandler(state.saving || editing) { back() }
-    LaunchedEffect(state.saved) { if (state.saved && model.seed != null) close() }
-    val chains = rememberLazyListState()
-    key(editing) {
-        ChainPage(state, back, model::load, { model.edit() }, { item, copy -> model.edit(item, copy) },
-            model::change, model::save, if (editing) rememberLazyListState() else chains)
+    // 编辑页退出时导航仍会绘制它，不能提前换成列表。
+    var lastEditor by remember(model) { mutableStateOf(state) }
+    SideEffect {
+        if (editing) lastEditor = state
+        if (!direct && editing != (stack.last() == ChainPageKey.Editor)) {
+            if (editing) stack.add(ChainPageKey.Editor) else stack.removeLast()
+        }
+    }
+    val back = {
+        if (!model.state.value.saving) {
+            if (direct) close() else model.cancel()
+        }
+    }
+    LaunchedEffect(state.saved) { if (direct && state.saved) close() }
+    NavDisplay(backStack = stack, onBack = back) {
+        entry<ChainPageKey> { page ->
+            val editor = page == ChainPageKey.Editor
+            val content = when {
+                !editor && editing -> ChainState(document = state.document)
+                editor && !editing && (!direct || state.saved) -> lastEditor
+                else -> state
+            }
+            val leave = {
+                val current = model.state.value
+                if (!current.saving && current.draft == null) close()
+            }
+            ChainPage(content, if (editor) back else leave,
+                model::load, { model.edit() }, { item, copy -> model.edit(item, copy) }, model::change, model::save)
+        }
     }
 }
 
@@ -63,7 +92,6 @@ internal fun ChainScreen(model: ChainViewModel, close: () -> Unit) {
 internal fun ChainPage(
     state: ChainState, back: () -> Unit, reload: () -> Unit, add: () -> Unit,
     edit: (ProxyChain, Boolean) -> Unit, change: (ProxyChain) -> Unit, save: (ProxyChain?) -> Unit,
-    listState: LazyListState = rememberLazyListState(),
 ) {
     val doc = state.document
     val draft = state.draft
@@ -78,7 +106,7 @@ internal fun ChainPage(
             state.original == null -> Res.string.chain_add
             else -> Res.string.chain_edit
         }),
-        back = back, listState = listState, form = draft != null,
+        back = back, form = draft != null,
         actions = {
             when {
                 state.saving -> AppBarSavingIndicator()

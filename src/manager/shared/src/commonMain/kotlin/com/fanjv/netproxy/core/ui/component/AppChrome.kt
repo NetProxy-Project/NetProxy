@@ -329,7 +329,7 @@ internal fun glassBackdrop(backdrop: LayerBackdrop?): LayerBackdrop? = backdrop?
 
 internal expect fun platformSupportsGlassBlur(): Boolean
 
-private val LocalTabsScrolled = compositionLocalOf { false }
+internal val LocalTabsScrolled = compositionLocalOf { false }
 
 @Composable
 internal fun AppTabs(tabs: List<String>, index: Int, modifier: Modifier = Modifier, select: (Int) -> Unit) {
