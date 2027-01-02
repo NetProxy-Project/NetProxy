@@ -26,11 +26,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.core.config.policyGroupTypes
+import com.fanjv.netproxy.core.ui.component.AppBottomSheet
 import com.fanjv.netproxy.core.ui.component.AppContentCard
 import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
 import com.fanjv.netproxy.core.ui.component.AppDialogButton
@@ -51,11 +54,15 @@ import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.ExpansionChevron
 import com.fanjv.netproxy.core.ui.component.ManagerMenu
+import com.fanjv.netproxy.core.ui.component.RetainedOverlay
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
 import com.fanjv.netproxy.core.ui.component.StatusCard
 import com.fanjv.netproxy.core.ui.component.StatusMessage
 import com.fanjv.netproxy.core.ui.component.appBarOverscroll
+import com.fanjv.netproxy.core.ui.component.copyText
 import com.fanjv.netproxy.core.ui.component.deferredTopPadding
+import com.fanjv.netproxy.core.ui.component.notifyUser
+import com.fanjv.netproxy.core.ui.component.systemConfirmsCopy
 import com.fanjv.netproxy.core.ui.component.pageListPadding
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
@@ -66,7 +73,10 @@ import com.fanjv.netproxy.feature.proxy.data.chainProtocols
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
 import com.fanjv.netproxy.shared.resources.*
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -87,6 +97,9 @@ fun PolicyScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val snackbar = rememberAppSnackbarHostState()
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var nodeActions by remember { mutableStateOf<PolicyMember?>(null) }
     val scroll = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     var layout by remember { mutableIntStateOf(preferences.getInt("layout_style", 0).coerceIn(0, 1)) }
@@ -258,9 +271,7 @@ fun PolicyScreen(
                                 enabled = state.canSelect(group, member),
                                 itemSize = cardSize,
                                 onClick = { viewModel.select(group.tag, member.tag) },
-                                onLongClick = if (member.type == "chain" || member.type in chainProtocols) {
-                                    { navigator.push(Route.ProxyChains(member.tag)) }
-                                } else null,
+                                onLongClick = { nodeActions = member },
                             )
                         }
                     }
@@ -269,6 +280,30 @@ fun PolicyScreen(
         }
     }
 
+    }
+
+    RetainedOverlay(nodeActions) { member, show, finished ->
+        AppBottomSheet(show, member.displayName, { nodeActions = null }, onDismissFinished = finished) {
+            AppOverlayList(Modifier.fillMaxWidth()) {
+                BasicComponent(title = stringResource(Res.string.policy_copy_name), onClick = {
+                    nodeActions = null
+                    scope.launch {
+                        val copied = clipboard.copyText(member.displayName)
+                        if (!copied) snackbar.notifyUser(getString(Res.string.error_copy_failed), isError = true)
+                        else if (!systemConfirmsCopy) snackbar.notifyUser(getString(Res.string.apps_copied))
+                    }
+                })
+                val chain = member.type == "chain"
+                if (chain || member.type in chainProtocols) {
+                    AppOverlayListDivider()
+                    BasicComponent(title = stringResource(if (chain) Res.string.chain_edit else Res.string.chain_add),
+                        onClick = {
+                            nodeActions = null
+                            navigator.push(Route.ProxyChains(member.tag))
+                        })
+                }
+            }
+        }
     }
 
     val target = deleteTarget

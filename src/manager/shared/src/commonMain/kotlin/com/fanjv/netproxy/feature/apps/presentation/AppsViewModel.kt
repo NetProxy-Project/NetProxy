@@ -3,6 +3,7 @@ package com.fanjv.netproxy.feature.apps.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.config.ConfigurationWrites
+import com.fanjv.netproxy.core.config.DraftAutoSave
 import com.fanjv.netproxy.core.ui.UiText
 import com.fanjv.netproxy.core.ui.toUiText
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
@@ -37,6 +38,7 @@ class AppsViewModel(
     private val writes: ConfigurationWrites = ConfigurationWrites(scope),
     val desktop: Boolean = false,
 ) : ViewModel(scope) {
+    private val autoSave = DraftAutoSave(viewModelScope, ::requestPolicyFlush)
     private val _state = MutableStateFlow(AppsUiState())
     val state: StateFlow<AppsUiState> = _state.asStateFlow()
     private var loadJob: Job? = null
@@ -140,9 +142,11 @@ class AppsViewModel(
         if (!_state.value.policyConfirmed) return
         draftConfig = transform(draftConfig ?: confirmedConfig).takeIf(::policyChanged)
         publishPolicy()
+        autoSave.schedule()
     }
 
     fun requestPolicyFlush() {
+        autoSave.cancel()
         if (!_state.value.policyConfirmed || (draftConfig == null && mutationJob?.isActive != true)) return
         requestedConfig = draftConfig ?: confirmedConfig
         if (mutationJob?.isActive == true) return

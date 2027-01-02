@@ -20,6 +20,10 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -229,17 +233,22 @@ class SettingsViewModelTest {
         }
     }
 
-    @Test fun confirmedWifiEditsMergeOnlyOnLeaveAndNoOpDoesNotWrite() = runBlocking {
+    @Test fun confirmedWifiEditsMergeAfterIdleAndNoOpDoesNotWrite() = runTest {
         val network = Network()
         val vm = network.viewModel(this)
-        vm.refresh(); vm.loaded()
+        vm.refresh()
+        withContext(Dispatchers.Default) { vm.loaded() }
         vm.setWifiEnabled(true)
         vm.setWifiSsidMode("whitelist")
         vm.setWifiSsids(listOf("home", "second", "home"))
         vm.setProxyOnNonWifi(false)
         assertEquals(0, network.writes)
         assertTrue(vm.state.value.hasPendingWifi)
-        assertTrue(vm.flushWifi())
+        delay(5_001)
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) { vm.state.first { !it.hasPendingWifi && !it.isSavingWifi } }
+        }
+        assertFalse(vm.state.value.hasPendingWifi)
         assertEquals(1, network.writes)
         assertEquals(listOf("home", "second"), network.wifi.whitelist)
         assertTrue(network.wifi.enabled)

@@ -3,6 +3,7 @@ package com.fanjv.netproxy.feature.inbound.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.config.ConfigurationWrites
+import com.fanjv.netproxy.core.config.DraftAutoSave
 import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.ui.userMessage
 import com.fanjv.netproxy.feature.inbound.data.*
@@ -60,6 +61,7 @@ class InboundViewModel(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val writes: ConfigurationWrites = ConfigurationWrites(scope)
 ) : ViewModel(scope) {
+    private val autoSave = DraftAutoSave(viewModelScope, ::requestFlush)
     private val mutableState = MutableStateFlow(InboundUiState())
     val state = mutableState.asStateFlow()
     private var refreshJob: Job? = null
@@ -149,12 +151,14 @@ class InboundViewModel(
             val updated = transform(state.value.native)
             mutableState.update { current -> current.copy(
                 draft = updated.takeUnless { it == current.snapshot!!.native.getValue(backend) }, error = "") }
+            autoSave.schedule()
         } catch (error: Exception) {
             mutableState.update { it.copy(error = error.userMessage()) }
         }
     }
 
     fun requestFlush() {
+        autoSave.cancel()
         if (state.value.requiresReload || (state.value.draft == null && state.value.applyingField != state.value.backend)) return
         requestedNative = state.value.native
         if (mutationJob?.isActive == true) return
@@ -248,6 +252,7 @@ class InboundViewModel(
     }
 
     private fun mutate(field: String, write: suspend () -> Unit, afterWrite: suspend () -> Unit = {}) {
+        autoSave.cancel()
         cancelRefresh()
         mutableState.update { it.copy(applyingField = field, error = "", errorCode = "") }
         mutationJob = writes.launch("inbound", write, afterWrite = {

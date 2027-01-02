@@ -253,8 +253,9 @@ private fun HopRow(
             translationY = if (moving) drag.offset else (position - index) * size.height
         }
         .then(if (moving) Modifier.background(colors.surfaceContainer) else Modifier)
+        .clickable(enabled, onClick = select)
         .padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).clickable(enabled, onClick = select).drawBehind {
+        Row(Modifier.weight(1f).drawBehind {
             val x = 12.dp.toPx()
             val gap = 16.dp.toPx()
             val line = colors.primary.copy(alpha = 0.3f)

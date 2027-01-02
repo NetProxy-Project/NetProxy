@@ -266,7 +266,7 @@ class AppsViewModelTest {
         } finally { pageScope.cancel() }
     }
 
-    @Test fun editsHaveNoIdleTimerAndLeaveMergesAllConfirmedChanges() = runTest {
+    @Test fun editsRestartIdleTimerAndSaveOnceWithoutLeaving() = runTest {
         val transport = Transport()
         val vm = model(this, transport)
         vm.load()
@@ -274,12 +274,21 @@ class AppsViewModelTest {
         vm.toggle("0:alpha.example")
         vm.setProxySettings(true, "blacklist")
         vm.toggle("0:beta.example")
+        advanceTimeBy(4_000)
         vm.setProxySettings(false)
-        advanceTimeBy(60_000)
+        advanceTimeBy(4_999)
         runCurrent()
         assertEquals(0, transport.writes)
         assertTrue(vm.state.value.hasPendingPolicy)
-        assertTrue(withContext(Dispatchers.Default) { vm.flushPolicy() })
+        advanceTimeBy(1)
+        runCurrent()
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) { vm.state.first { !it.hasPendingPolicy && !it.isSavingPolicy } }
+        }
+        assertEquals(1, transport.writes)
+        assertFalse(vm.state.value.hasPendingPolicy)
+        vm.requestPolicyFlush()
+        runCurrent()
         assertEquals(1, transport.writes)
         assertEquals(listOf("0:alpha.example"), transport.config.proxyApps)
         assertEquals(listOf("0:beta.example"), transport.config.bypassApps)
@@ -433,7 +442,7 @@ class AppsViewModelTest {
         assertEquals(2, transport.writes)
     }
 
-    @Test fun backgroundSaveLeavesLaterForegroundEditsForNextLeave() = runBlocking {
+    @Test fun backgroundSaveKeepsLaterForegroundEditsForNextCommit() = runBlocking {
         val transport = Transport()
         val vm = model(this, transport)
         vm.load(); vm.loaded()

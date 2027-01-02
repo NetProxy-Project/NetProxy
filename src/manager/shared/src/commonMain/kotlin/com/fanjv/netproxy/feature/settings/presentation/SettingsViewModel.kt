@@ -3,6 +3,7 @@ package com.fanjv.netproxy.feature.settings.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fanjv.netproxy.core.config.ConfigurationWrites
+import com.fanjv.netproxy.core.config.DraftAutoSave
 import com.fanjv.netproxy.core.ui.UiText
 import com.fanjv.netproxy.core.ui.toUiText
 import com.fanjv.netproxy.core.config.ConfigRepository
@@ -39,6 +40,7 @@ class SettingsViewModel(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val writes: ConfigurationWrites = ConfigurationWrites(scope)
 ) : ViewModel(scope) {
+    private val autoSave = DraftAutoSave(viewModelScope, ::requestWifiFlush)
     private val mutableState = MutableStateFlow(SettingsUiState())
     val state = mutableState.asStateFlow()
     private var wifiSnapshot: HostWifiConfig? = null
@@ -134,9 +136,11 @@ class SettingsViewModel(
             val wifi = transform(it.wifi)
             it.copy(wifi = wifi, isLoading = false, hasPendingWifi = wifi != confirmedWifi || it.isSavingWifi, error = UiText.Empty)
         }
+        autoSave.schedule()
     }
 
     fun requestWifiFlush() {
+        autoSave.cancel()
         if (!state.value.hasPendingWifi || state.value.requiresReload) return
         requestedWifi = state.value.wifi
         if (saveJob?.isActive == true) return

@@ -8,7 +8,27 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+// 只取消等待中的计时器，已提交的写入由 ConfigurationWrites 负责完成。
+internal class DraftAutoSave(private val scope: CoroutineScope, private val commit: () -> Unit) {
+    private var timer: Job? = null
+
+    fun schedule() {
+        cancel()
+        timer = scope.launch {
+            delay(5_000)
+            timer = null
+            commit()
+        }
+    }
+
+    fun cancel() {
+        timer?.cancel()
+        timer = null
+    }
+}
 
 class ConfigurationWrites(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),

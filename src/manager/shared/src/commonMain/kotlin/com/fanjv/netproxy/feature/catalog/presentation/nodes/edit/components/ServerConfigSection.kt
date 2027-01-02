@@ -22,7 +22,7 @@ private val relayModes = listOf("quic", "native")
 @Composable
 internal fun ServerConfigSection(draft: NodeEditFields, update: UpdateNode, validate: Boolean) = with(draft) {
     Column {
-        EditorTitle(stringResource(Res.string.basic_settings), first = true)
+        EditorTitle(stringResource(Res.string.basic_settings))
         EditorField(tag, Res.string.node_tag, error = if (validate && tag.isBlank()) Res.string.node_tag_empty else null) { update { copy(tag = it) } }
         ProtocolSelector(type, protocols, { update { copy(type = it) } })
         EditorField(server, Res.string.server_address_label, error = if (validate && server.isBlank()) Res.string.server_address_empty else null) { update { copy(server = it) } }

@@ -49,6 +49,7 @@ private data class FieldEdit(
     val mode: String = "all",
     val backend: String = "",
     val revision: String? = null,
+    val source: JsonObject? = null,
     val values: List<String> = emptyList()
 )
 
@@ -81,7 +82,8 @@ fun InboundSettingsScreen(
         (state.hasPendingChanges || state.isSaving)) { leave() }
     fun openField(field: FieldEdit) {
         if (!state.editable) return
-        editing = field.copy(backend = state.backend, revision = state.snapshot?.partitions?.get(state.backend)?.revision)
+        editing = field.copy(backend = state.backend, source = state.native,
+            revision = state.snapshot?.partitions?.get(state.backend)?.revision)
         showField = true
     }
     LifecycleResumeEffect(Unit) {
@@ -193,7 +195,11 @@ fun InboundSettingsScreen(
     editing?.let { field ->
         FieldDialog(field, state, show = showField, canSave = state.editable,
             onDismiss = { showField = false }, onDismissFinished = { editing = null }, onSave = { value, entries, mode ->
-            if (field.excludeKey != null) viewModel.setFilter(field.path, field.excludeKey, mode, entries, field.backend, field.revision)
+            // 弹窗打开期间自动保存可能推进版本，仅沿用同一份本地草稿的确认结果。
+            val current = viewModel.state.value
+            val revision = if (current.native === field.source) current.snapshot?.partitions?.get(field.backend)?.revision
+                else field.revision
+            if (field.excludeKey != null) viewModel.setFilter(field.path, field.excludeKey, mode, entries, field.backend, revision)
             else {
                 val jsonValue = when (field.kind) {
                     InputKind.Text -> value.takeIf(String::isNotBlank)?.let(::JsonPrimitive)
@@ -204,7 +210,7 @@ fun InboundSettingsScreen(
                     InputKind.Ports -> JsonArray(entries.map { JsonPrimitive(it.toInt()) })
                     else -> stringArray(entries)
                 }
-                viewModel.setField(field.path, jsonValue, field.backend, field.revision)
+                viewModel.setField(field.path, jsonValue, field.backend, revision)
             }
             showField = false
         })

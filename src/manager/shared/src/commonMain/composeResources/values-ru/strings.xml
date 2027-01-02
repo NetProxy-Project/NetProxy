@@ -9,6 +9,7 @@
     <string name="policy_delete_current_group">Удалить текущую группу</string>
     <string name="policy_delete_group_summary">Удалить «%1$s»? Узлы и подписки сохранятся. Сначала удалите ссылки на эту группу.</string>
     <string name="policy_edit_group">Изменить группу</string>
+    <string name="policy_copy_name">Копировать название</string>
     <string name="policy_group_name">Название группы</string>
     <string name="name_placeholder">Введите имя</string>
     <string name="policy_group_type">Тип группы</string>

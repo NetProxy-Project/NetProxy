@@ -17,6 +17,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -248,9 +252,10 @@ class InboundViewModelTest {
         } finally { pageScope.cancel() }
     }
 
-    @Test fun nativeEditsMergeOnLeaveAndReturningToOriginalDoesNotWrite() = runBlocking {
+    @Test fun nativeEditsMergeOnLeaveAndReturningToOriginalDoesNotWrite() = runTest {
         val vm = viewModel(this)
-        vm.refresh(); vm.loaded()
+        vm.refresh()
+        withContext(Dispatchers.Default) { vm.loaded() }
         vm.setField("udp_timeout", JsonPrimitive("5m"))
         vm.setField("local.dns_mode", JsonPrimitive("off"))
         vm.refresh()
@@ -261,9 +266,18 @@ class InboundViewModelTest {
         assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
         vm.setField("udp_timeout", JsonPrimitive("3m"))
         vm.setField("udp_timeout", JsonPrimitive("5m"))
+        delay(5_001)
         assertFalse(vm.state.value.hasPendingChanges)
-        assertTrue(vm.flush())
         assertEquals(1, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
+        vm.setField("udp_timeout", JsonPrimitive("6m"))
+        delay(5_001)
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) { vm.state.first { !it.hasPendingChanges && !it.isSaving } }
+        }
+        assertFalse(vm.state.value.hasPendingChanges)
+        assertEquals("6m", vm.state.value.native.textAt("udp_timeout"))
+        assertTrue(vm.flush())
+        assertEquals(2, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
     @Test fun confirmedBackendSwitchSurvivesPageDisposalAndReportsFailure() = runBlocking {
@@ -394,7 +408,7 @@ class InboundViewModelTest {
         assertEquals(2, calls.count { it.path.startsWith("/configs/") && it.method == "PUT" })
     }
 
-    @Test fun backgroundSaveKeepsLaterForegroundEditsUntilNextLeave() = runBlocking {
+    @Test fun backgroundSaveKeepsLaterForegroundEditsForNextCommit() = runBlocking {
         val vm = viewModel(this)
         vm.refresh(); vm.loaded()
         onApply = {
