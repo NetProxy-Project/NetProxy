@@ -45,10 +45,11 @@ class InboundRepositoryTest {
         val loaded = repo.load()
         assertEquals("ebpf", loaded.backend)
         assertEquals("default", loaded.rootPolicy)
-        assertEquals(setOf("ebpf", "tun"), loaded.native.keys)
+        assertEquals(setOf("ebpf", "tun", "mixed"), loaded.native.keys)
         assertNull(loaded.status!!.activeBackend)
         assertEquals("tun-revision", loaded.partitions.getValue("tun").revision)
-        assertEquals(listOf("inbound/backend", "inbound/root_policy", "inbound/ebpf", "inbound/tun"),
+        assertEquals("mixed-revision", loaded.partitions.getValue("mixed").revision)
+        assertEquals(listOf("inbound/backend", "inbound/mixed", "inbound/tun", "inbound/ebpf", "inbound/root_policy"),
             calls.filter { it.path.startsWith("/configs/") }.map { it.target })
         assertEquals("/service", calls.last().path)
     }

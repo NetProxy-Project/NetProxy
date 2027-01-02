@@ -35,6 +35,7 @@ class InboundViewModelTest {
     private val calls = CopyOnWriteArrayList<ApiTestRequest>()
     private var backend = "ebpf"
     private var rootPolicy = "default"
+    private var mixed = """{"enabled":true,"listen":"127.0.0.1","listen_port":7080,"set_system_proxy":false}"""
     private var running = true
     private var failure: String? = null
     private var readFailure: String? = null
@@ -84,6 +85,7 @@ class InboundViewModelTest {
                     if (readFailure != null && args.target.startsWith("inbound/")) throw ModuleApiException(readFailure!!, "read failed")
                     val content = when (args.target) {
                         "inbound/backend" -> """{"backend":"$backend"}"""
+                        "inbound/mixed" -> """{"mixed":$mixed}"""
                         "inbound/root_policy" -> """{"root_policy":"$rootPolicy"}"""
                         "inbound/ebpf" -> """{"ebpf":$ebpf}"""
                         "inbound/tun" -> """{"tun":$tun}"""
@@ -99,6 +101,7 @@ class InboundViewModelTest {
                         val content = kotlinx.serialization.json.Json.parseToJsonElement(args.text("content")) as JsonObject
                         when (args.target) {
                             "inbound/backend" -> backend = (content.getValue("backend") as JsonPrimitive).content
+                            "inbound/mixed" -> mixed = content.getValue("mixed").toString()
                             "inbound/root_policy" -> rootPolicy = (content.getValue("root_policy") as JsonPrimitive).content
                             "inbound/ebpf" -> ebpf = content.getValue("ebpf").toString()
                             "inbound/tun" -> tun = content.getValue("tun").toString()
@@ -119,6 +122,22 @@ class InboundViewModelTest {
     private suspend fun InboundViewModel.idle() {
         flush()
         withTimeout(5_000) { state.first { !it.isSaving } }
+    }
+
+    @Test fun mixedUsesItsOwnRevisionWithoutSwitchingBackend() = runBlocking {
+        val vm = viewModel(this)
+        vm.refresh()
+        val before = vm.loaded().snapshot!!
+        val updated = before.native.getValue("mixed").withFields("listen_port" to JsonPrimitive(8080))
+
+        vm.setMixed(updated, before.partitions.getValue("mixed").revision)
+        vm.idle()
+
+        val after = vm.state.value.snapshot!!
+        assertEquals("inbound/mixed", calls.single { it.method == "PUT" }.target)
+        assertEquals(configRevision("inbound/mixed"), after.partitions.getValue("mixed").revision)
+        assertEquals(updated, after.native.getValue("mixed"))
+        assertEquals(before.backend, after.backend)
     }
 
     @Test fun ebpfDataPlanesAndAdvancedOptionShareOneRevisionedDraft() = runBlocking {
