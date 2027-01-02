@@ -176,9 +176,10 @@ func TestTransferCancellationAfterDownloadDoesNotCancelCommit(t *testing.T) {
 			ready, resume := make(chan struct{}), make(chan struct{})
 			options.GuardProviderCommit = func(string, provider.Document, *catalog.Metadata) (func(), error) {
 				close(ready)
+				// 父上下文取消时子上下文可能尚未收到通知，必须等 cancel 返回后再由 resume 放行。
 				select {
 				case <-resume:
-				case <-ctx.Done():
+				case <-t.Context().Done():
 				}
 				return func() {}, nil
 			}
