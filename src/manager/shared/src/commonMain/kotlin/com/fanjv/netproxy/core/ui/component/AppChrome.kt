@@ -140,6 +140,7 @@ private fun BarActions(content: @Composable RowScope.() -> Unit) {
 @Composable
 fun AppTopAppBar(
     title: String, modifier: Modifier = Modifier, compact: Boolean = false,
+    contentModifier: Modifier = Modifier,
     subtitle: String = "", scrollBehavior: ScrollBehavior? = null,
     navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {},
     showAlternateActions: Boolean = false, alternateActions: @Composable RowScope.() -> Unit = {},
@@ -157,7 +158,7 @@ fun AppTopAppBar(
     }
     val chrome = LocalWindowChrome.current
     GlassTopAppBar(
-        title = title, isContentScrolled = scrolled, modifier = modifier,
+        title = title, isContentScrolled = scrolled, modifier = modifier, contentModifier = contentModifier,
         expandable = expandable,
         backdrop = backdrop,
         largeTitle = if (expandable) title else "",

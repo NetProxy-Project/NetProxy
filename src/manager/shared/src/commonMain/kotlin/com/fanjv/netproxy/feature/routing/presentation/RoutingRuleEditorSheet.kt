@@ -60,7 +60,7 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -119,7 +119,7 @@ internal fun RoutingRuleEditorSheet(
         onDismissFinished = { viewModel.dismiss(editor.session) },
         startAction = {
             AppBarButton(onClick = { viewModel.closeEditor(editor.session) }, enabled = !state.isSaving) {
-                Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(Res.string.common_cancel))
+                Icon(MiuixIcons.Symbol.Close.toImageVector(), stringResource(Res.string.common_cancel))
             }
         },
         endAction = identity?.let { rule ->

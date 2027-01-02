@@ -28,9 +28,10 @@ import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import top.yukonga.miuix.kmp.preference.TextFieldPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -246,7 +247,7 @@ private fun ColumnScope.AddWifiNames(
         trailingIcon = if (query.isEmpty()) null else {
             {
                 IconButton(onClick = { search.clearText() }) {
-                    Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(Res.string.wifi_search_clear))
+                    Icon(MiuixIcons.Symbol.Close.toImageVector(), stringResource(Res.string.wifi_search_clear))
                 }
             }
         },
@@ -317,14 +318,14 @@ private fun EditWifiName(
     val input = remember(original) { TextFieldState(original) }
     val name = input.text.toString()
     val invalid = name.isNotEmpty() && !validWifiName(name)
-    GlassTextField(
-        state = input,
-        label = stringResource(Res.string.wifi_name),
-        colors = dialogTextFieldColors(invalid),
-        lineLimits = TextFieldLineLimits.SingleLine,
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-    )
+    AppContentCard(Modifier.padding(horizontal = 24.dp)) {
+        TextFieldPreference(
+            state = input,
+            title = stringResource(Res.string.wifi_name),
+            placeholder = stringResource(Res.string.name_placeholder),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+        )
+    }
     if (invalid) FieldError(stringResource(Res.string.wifi_invalid_name))
     AppDialogButton(
         stringResource(Res.string.common_delete),

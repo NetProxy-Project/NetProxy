@@ -79,7 +79,7 @@ import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -363,7 +363,7 @@ fun AppsScreen(
                 horizontalInsetsModifier = Modifier.windowControls(searching).windowInsetsPadding(
                     WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
                 searchIcon = MiuixIcons.Symbol.Search.toImageVector(),
-                closeIcon = MiuixIcons.Symbol.Close1.toImageVector(),
+                closeIcon = MiuixIcons.Symbol.Close.toImageVector(),
                 scrollOffset = { if (searchListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else searchListState.firstVisibleItemScrollOffset.toFloat() },
             ) { query ->

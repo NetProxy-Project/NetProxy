@@ -80,6 +80,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.preference.TextFieldPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.CloudDownload
 import top.yukonga.miuix.kmp.icon.symbol.Folder
@@ -282,9 +283,10 @@ fun SubscriptionsScreen(
         OverlayDialog(show = true, title = stringResource(Res.string.local_group_create),
             onDismissRequest = { createGroup = false }) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassTextField(state = name, lineLimits = TextFieldLineLimits.SingleLine,
-                    colors = dialogTextFieldColors(), label = stringResource(Res.string.policy_group_name),
-                    modifier = Modifier.fillMaxWidth())
+                AppContentCard {
+                    TextFieldPreference(state = name, title = stringResource(Res.string.policy_group_name),
+                        placeholder = stringResource(Res.string.name_placeholder))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AppDialogButton(stringResource(Res.string.common_cancel), modifier = Modifier.weight(1f),
                         onClick = { createGroup = false })

@@ -122,9 +122,10 @@ private fun AboutScreenContent(
             BlurredBar(backdrop = barBlurBackdrop) {
                 TopAppBar(
                     compact = true,
-                    modifier = managerPaneInsets(),
+                    // 只为前景控件避让导航栏，避免玻璃遮罩在彩色背景中间截断。
+                    contentModifier = managerPaneInsets(),
                     title = state.title,
-                    isContentScrolled = { lazyListState.canScrollBackward },
+                    isContentScrolled = { scrollProgress() >= 1f },
                     titleAlpha = { ((scrollProgress() - 0.35f) / 0.65f).coerceIn(0f, 1f) },
                     navigationIcon = {
                         BackIconButton(onClick = actions.onBack)

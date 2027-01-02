@@ -3,7 +3,7 @@ package com.fanjv.netproxy.navigation
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ConnectionSpeed
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
-import top.yukonga.miuix.kmp.icon.symbol.CloudCloudDrive
+import top.yukonga.miuix.kmp.icon.symbol.Cloud
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.animation.core.EaseInOut
@@ -126,6 +126,6 @@ enum class AppDestination(
 ) {
     Dashboard(Res.string.dashboard, MiuixIcons.Symbol.ConnectionSpeed.toImageVector()),
     Nodes(Res.string.proxies, MiuixIcons.Symbol.GlobalVpn.toImageVector()),
-    Subscriptions(Res.string.resources, MiuixIcons.Symbol.CloudCloudDrive.toImageVector()),
+    Subscriptions(Res.string.resources, MiuixIcons.Symbol.Cloud.toImageVector()),
     Settings(Res.string.settings, MiuixIcons.Symbol.Settings.toImageVector()),
 }

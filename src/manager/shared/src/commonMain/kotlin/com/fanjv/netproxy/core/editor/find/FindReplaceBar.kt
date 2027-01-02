@@ -47,7 +47,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -183,7 +183,7 @@ private val buttonModifier = Modifier.size(40.dp).focusProperties { canFocus = f
 @Composable
 fun CloseButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = buttonModifier) {
-        Icon(MiuixIcons.Symbol.Close1.toImageVector(), editorCancelLabel())
+        Icon(MiuixIcons.Symbol.Close.toImageVector(), editorCancelLabel())
     }
 }
 

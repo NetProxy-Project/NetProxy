@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.icon.symbol.ErrorBold
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -23,7 +23,7 @@ internal fun StatusCard(
     onClick: (() -> Unit)? = null,
 ) {
     val icon = @Composable {
-        val symbol = if (informational) MiuixIcons.Symbol.Info else MiuixIcons.Symbol.Error1
+        val symbol = if (informational) MiuixIcons.Symbol.Info else MiuixIcons.Symbol.ErrorBold
         Icon(symbol.toImageVector(), null, Modifier.padding(end = 12.dp),
             tint = if (informational) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error)
     }

@@ -196,7 +196,7 @@ private val documentEntries = with(MiuixIcons.Symbol) {
         "log" to DocumentEntry(ListView, Res.string.singbox_document_log, Res.string.singbox_document_log_summary),
         "dns" to DocumentEntry(IpAddress, Res.string.singbox_document_dns, Res.string.singbox_document_dns_summary),
         "ntp" to DocumentEntry(Alarm, Res.string.singbox_document_ntp, Res.string.singbox_document_ntp_summary),
-        "certificate" to DocumentEntry(Security2, Res.string.singbox_document_certificate, Res.string.singbox_document_certificate_summary),
+        "certificate" to DocumentEntry(SecurityCheck, Res.string.singbox_document_certificate, Res.string.singbox_document_certificate_summary),
         "certificate_providers" to DocumentEntry(
             Key, Res.string.singbox_document_certificate_providers, Res.string.singbox_document_certificate_providers_summary,
         ),

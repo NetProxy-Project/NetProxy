@@ -10,6 +10,7 @@
     <string name="policy_delete_group_summary">Excluir “%1$s”? Os nós e as assinaturas serão mantidos. Remova antes qualquer referência a este grupo.</string>
     <string name="policy_edit_group">Editar grupo de políticas</string>
     <string name="policy_group_name">Nome do grupo</string>
+    <string name="name_placeholder">Digite o nome</string>
     <string name="policy_group_type">Tipo do grupo</string>
     <string name="policy_type_selector">Seleção manual</string>
     <string name="policy_type_urltest">Teste automático</string>

@@ -95,7 +95,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.icon.symbol.ErrorBold
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -379,7 +379,7 @@ fun SingBoxJsonEditScreen(
                                 if (saveFailureDetail.isNotBlank()) showSaveFailureDialog = true
                                 else showSchemaIssuesDialog = true
                             }) {
-                                Icon(MiuixIcons.Symbol.Error1.toImageVector(), validationMessage, tint = MiuixTheme.colorScheme.error)
+                                Icon(MiuixIcons.Symbol.ErrorBold.toImageVector(), validationMessage, tint = MiuixTheme.colorScheme.error)
                             }
                         }
                         IconButton(enabled = canSave, onClick = ::saveDocument) {
