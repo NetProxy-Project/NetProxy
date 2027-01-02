@@ -1,51 +1,38 @@
 package com.fanjv.netproxy.feature.kernel.presentation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fanjv.netproxy.shared.resources.*
-import com.fanjv.netproxy.core.ui.component.AppTopAppBar
+import com.fanjv.netproxy.core.ui.component.AppListPage
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
-import com.fanjv.netproxy.core.ui.component.BackIconButton
-import com.fanjv.netproxy.core.ui.component.BlurredBar
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.ManagerMenu
 import com.fanjv.netproxy.core.ui.component.SettingsIcon
 import com.fanjv.netproxy.core.ui.component.StatusCard
-import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
-import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
+import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.notifyUser
-import com.fanjv.netproxy.core.ui.component.pageListPadding
-import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
+import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /** 主配置分区、本地规则和只读运行时共用配置工作台。 */
 @Composable
@@ -57,9 +44,6 @@ fun SingBoxKernelSettingsScreen(
     val snackbarHostState = rememberAppSnackbarHostState()
     val coroutineScope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val scrollBehavior = MiuixScrollBehavior()
-    val listState = rememberLazyListState()
-    val backdrop = rememberBlurBackdrop()
 
     LaunchedEffect(Unit) { viewModel.refreshDocuments() }
 
@@ -93,69 +77,41 @@ fun SingBoxKernelSettingsScreen(
         ))),
         description = stringResource(Res.string.more_actions),
     ) { moreButton ->
-    Scaffold(
-        snackbarHost = { AppSnackbarHost(snackbarHostState) },
-        topBar = {
-            BlurredBar(backdrop) {
-                    AppTopAppBar(
-                    title = stringResource(Res.string.kernel_settings),
-                    navigationIcon = { BackIconButton(onClick = onBack) },
-                        scrollBehavior = scrollBehavior,
-                        isContentScrolled = { listState.canScrollBackward },
-                    actions = { moreButton() },
+        AppListPage(stringResource(Res.string.kernel_settings), onBack,
+            snackbar = { AppSnackbarHost(snackbarHostState) }, actions = moreButton) {
+            if (state.documents.isEmpty()) {
+                item {
+                    ContentStatus(PaddingValues(0.dp), stringResource(
+                        if (state.documentsError) Res.string.singbox_documents_load_failed else Res.string.singbox_documents_empty),
+                        loading = state.isLoadingDocuments, modifier = Modifier.fillParentMaxHeight(),
+                        onRetry = if (state.documentsError) viewModel::refreshDocuments else null)
+                }
+                return@AppListPage
+            }
+            if (state.documentsError) item("error") {
+            StatusCard(stringResource(Res.string.singbox_documents_load_failed),
+                Modifier.padding(top = 12.dp), stringResource(Res.string.common_retry),
+                onClick = viewModel::refreshDocuments)
+        }
+        if (configDocuments.isNotEmpty()) {
+                documentSection(
+                    keyPrefix = "singbox_config",
+                    title = { stringResource(Res.string.singbox_main_config) },
+                    documents = configDocuments,
+                    first = !state.documentsError,
+                    onOpen = { navigator.push(Route.JsonEdit(it.id)) },
                 )
             }
-        },
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-        ) {
-            if (state.documents.isEmpty()) {
-                ContentStatus(innerPadding, stringResource(
-                    if (state.documentsError) Res.string.singbox_documents_load_failed else Res.string.singbox_documents_empty),
-                    loading = state.isLoadingDocuments,
-                    onRetry = if (state.documentsError) viewModel::refreshDocuments else null)
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .scrollEndHaptic()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .padding(horizontal = 12.dp),
-                    contentPadding = innerPadding.pageListPadding(),
-                    overscrollEffect = null,
-                ) {
-                    if (state.documentsError) item("error") {
-                    StatusCard(stringResource(Res.string.singbox_documents_load_failed),
-                        Modifier.padding(top = 12.dp), stringResource(Res.string.common_retry),
-                        onClick = viewModel::refreshDocuments)
-                }
-                if (configDocuments.isNotEmpty()) {
-                        documentSection(
-                            keyPrefix = "singbox_config",
-                            title = { stringResource(Res.string.singbox_main_config) },
-                            documents = configDocuments,
-                            first = !state.documentsError,
-                            onOpen = { navigator.push(Route.JsonEdit(it.id)) },
-                        )
-                    }
-                    if (runtimeDocuments.isNotEmpty()) {
-                        documentSection(
-                            keyPrefix = "singbox_runtime",
-                            title = { stringResource(Res.string.singbox_runtime_configs) },
-                            documents = runtimeDocuments,
-                            first = configDocuments.isEmpty() && !state.documentsError,
-                            onOpen = { navigator.push(Route.JsonEdit(it.id)) },
-                        )
-                    }
-                }
+            if (runtimeDocuments.isNotEmpty()) {
+                documentSection(
+                    keyPrefix = "singbox_runtime",
+                    title = { stringResource(Res.string.singbox_runtime_configs) },
+                    documents = runtimeDocuments,
+                    first = configDocuments.isEmpty() && !state.documentsError,
+                    onOpen = { navigator.push(Route.JsonEdit(it.id)) },
+                )
             }
         }
-    }
     }
 }
 

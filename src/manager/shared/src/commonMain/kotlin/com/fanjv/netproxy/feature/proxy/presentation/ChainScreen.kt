@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,14 +26,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.proxy.data.*
-import com.fanjv.netproxy.feature.settings.presentation.SettingsList
 import com.fanjv.netproxy.shared.resources.*
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
@@ -51,9 +52,10 @@ internal fun ChainScreen(model: ChainViewModel, close: () -> Unit) {
     }
     PlatformBackHandler(state.saving || editing) { back() }
     LaunchedEffect(state.saved) { if (state.saved && model.seed != null) close() }
+    val chains = rememberLazyListState()
     key(editing) {
         ChainPage(state, back, model::load, { model.edit() }, { item, copy -> model.edit(item, copy) },
-            model::change, model::save)
+            model::change, model::save, if (editing) rememberLazyListState() else chains)
     }
 }
 
@@ -61,6 +63,7 @@ internal fun ChainScreen(model: ChainViewModel, close: () -> Unit) {
 internal fun ChainPage(
     state: ChainState, back: () -> Unit, reload: () -> Unit, add: () -> Unit,
     edit: (ProxyChain, Boolean) -> Unit, change: (ProxyChain) -> Unit, save: (ProxyChain?) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val doc = state.document
     val draft = state.draft
@@ -69,13 +72,13 @@ internal fun ChainPage(
     var actions by remember { mutableStateOf<ProxyChain?>(null) }
     var deletion by remember { mutableStateOf<ProxyChain?>(null) }
     val enabled = !state.saving && !state.conflict
-    SettingsList(
+    AppListPage(
         title = stringResource(when {
             draft == null -> Res.string.activity_chain
             state.original == null -> Res.string.chain_add
             else -> Res.string.chain_edit
         }),
-        back = back,
+        back = back, listState = listState, form = draft != null,
         actions = {
             when {
                 state.saving -> AppBarSavingIndicator()
@@ -91,7 +94,7 @@ internal fun ChainPage(
         if (doc == null) {
             item { ContentStatus(PaddingValues(0.dp), error, loading = error.isEmpty(),
                 modifier = Modifier.fillParentMaxHeight(), onRetry = reload) }
-            return@SettingsList
+            return@AppListPage
         }
         if (error.isNotBlank()) item {
             StatusCard(error, modifier = Modifier.padding(bottom = if (draft != null) 12.dp else 0.dp),
@@ -111,7 +114,7 @@ internal fun ChainPage(
                         Modifier.padding(bottom = 12.dp))
                 }
             }
-            return@SettingsList
+            return@AppListPage
         }
         val hops = draft.hops
         item {
@@ -151,14 +154,16 @@ internal fun ChainPage(
         item { Text(stringResource(Res.string.chain_order), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary) }
     }
-    if (picker in draft?.hops.orEmpty().indices && doc != null && draft != null) {
-        HopPicker(doc, draft, picker, { picker = -1 }) { selected ->
-            change(draft.copy(hops = draft.hops.toMutableList().apply { set(picker, selected) }))
-            picker = -1
+    if (doc != null && draft != null) RetainedOverlay(picker.takeIf { it in draft.hops.indices }) { index, show, finished ->
+        AppDialog(show, stringResource(Res.string.chain_pick), onDismissRequest = { picker = -1 }, onDismissFinished = finished) {
+            HopPicker(doc, draft, index, { picker = -1 }) { selected ->
+                if (show) change(draft.copy(hops = draft.hops.toMutableList().apply { set(index, selected) }))
+                picker = -1
+            }
         }
     }
-    AppBottomSheet(actions != null, actions?.tag, { actions = null }) {
-        actions?.let { item ->
+    RetainedOverlay(actions) { item, show, finished ->
+        AppBottomSheet(show, item.tag, { actions = null }, onDismissFinished = finished) {
             AppOverlayList(Modifier.fillMaxWidth()) {
                 BasicComponent(title = stringResource(Res.string.common_edit), onClick = { actions = null; edit(item, false) })
                 AppOverlayListDivider()
@@ -168,11 +173,12 @@ internal fun ChainPage(
             }
         }
     }
-    AppDialog(deletion != null, stringResource(Res.string.chain_delete), deletion?.tag, { deletion = null }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppDialogButton(stringResource(Res.string.common_cancel), { deletion = null }, Modifier.weight(1f))
-            AppDialogButton(stringResource(Res.string.common_delete), { deletion?.let(save); deletion = null },
-                Modifier.weight(1f), role = DialogActionRole.Destructive)
+    RetainedOverlay(deletion) { item, show, finished ->
+        AppDialog(show, stringResource(Res.string.chain_delete), item.tag, { deletion = null }, finished) {
+            AppDialogActions({ deletion = null }, stringResource(Res.string.common_delete), show, DialogActionRole.Destructive) {
+                save(item)
+                deletion = null
+            }
         }
     }
 }
@@ -270,25 +276,27 @@ private fun HopRow(
 @Composable
 private fun HopPicker(doc: ChainDocument, draft: ProxyChain, index: Int, dismiss: () -> Unit, select: (ChainHop) -> Unit) {
     var query by remember { mutableStateOf("") }
-    val choices = remember(doc, draft, index, query) {
+    val available = remember(doc, draft.hops, index) {
         val taken = draft.hops.filterIndexed { i, _ -> i != index }.toSet()
-        val search = query.trim()
-        doc.choices.filter { it.hop !in taken && (index == 0 || it.type != "selector") &&
-            (it.runtimeTag.contains(search, true) || it.type.contains(search, true)) }
+        doc.choices.filter { it.hop !in taken && (index == 0 || it.type != "selector") }
     }
-    AppDialog(true, stringResource(Res.string.chain_pick), onDismissRequest = dismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextField(query, { query = it }, label = stringResource(Res.string.chain_search), singleLine = true,
-                modifier = Modifier.fillMaxWidth())
-            LazyColumn(Modifier.heightIn(max = 360.dp).weight(1f, fill = false)) {
-                if (choices.isEmpty()) item { StatusMessage(stringResource(Res.string.policy_group_no_choices)) }
-                items(choices) { option ->
-                    BasicComponent(title = option.hop.tag, summary = listOf(option.source, option.type.uppercase())
-                        .filter(String::isNotBlank).joinToString(" · "), insideMargin = PaddingValues(vertical = 12.dp),
-                        onClick = { select(option.hop) })
-                }
-            }
-            AppDialogButton(stringResource(Res.string.common_cancel), dismiss, Modifier.fillMaxWidth())
+    val choices = remember(available, query) {
+        val search = query.trim()
+        if (search.isEmpty()) available else available.filter {
+            it.runtimeTag.contains(search, true) || it.type.contains(search, true)
         }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlassTextField(value = query, onValueChange = { query = it }, colors = dialogTextFieldColors(), label = stringResource(Res.string.chain_search), singleLine = true,
+            modifier = Modifier.fillMaxWidth())
+        LazyColumn(Modifier.heightIn(max = 360.dp).weight(1f, fill = false)) {
+            if (choices.isEmpty()) item { StatusMessage(stringResource(Res.string.policy_group_no_choices)) }
+            items(choices) { option ->
+                BasicComponent(title = option.hop.tag, summary = listOf(option.source, option.type.uppercase())
+                    .filter(String::isNotBlank).joinToString(" · "), insideMargin = PaddingValues(vertical = 12.dp),
+                    onClick = { select(option.hop) })
+            }
+        }
+        AppDialogButton(stringResource(Res.string.common_cancel), dismiss, Modifier.fillMaxWidth())
     }
 }

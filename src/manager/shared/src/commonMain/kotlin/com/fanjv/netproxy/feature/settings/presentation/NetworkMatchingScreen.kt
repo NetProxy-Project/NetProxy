@@ -1,7 +1,5 @@
 package com.fanjv.netproxy.feature.settings.presentation
 
-import com.fanjv.netproxy.core.ui.resolve
-import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,26 +13,26 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.ui.component.*
+import com.fanjv.netproxy.core.ui.resolve
+import com.fanjv.netproxy.navigation.Route
 import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.TextFieldPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private data class WifiEditor(val original: String?)
 
@@ -48,11 +46,8 @@ fun NetworkMatchingScreen(
     val wifi = state.wifi
     val issue = state.error.resolve()
     val whitelist = wifi.mode == "whitelist"
-    val commitOnLeave = rememberCommitOnLeave(viewModel::requestWifiFlush)
+    val commitOnLeave = rememberCommitOnLeave(Route.NetworkMatching, viewModel::requestWifiFlush)
     val leave: () -> Unit = { commitOnLeave(onBack) }
-    val scroll = MiuixScrollBehavior()
-    val listState = rememberLazyListState()
-    val backdrop = rememberBlurBackdrop()
     var editor by remember { mutableStateOf<WifiEditor?>(null) }
     var showEditor by remember { mutableStateOf(false) }
 
@@ -103,67 +98,47 @@ fun NetworkMatchingScreen(
         )),
     )
     ManagerMenu(entries, stringResource(Res.string.more_actions)) { moreButton ->
-        Scaffold(topBar = {
-            BlurredBar(backdrop) {
-                AppTopAppBar(
-                    title = stringResource(Res.string.network_matching),
-                    scrollBehavior = scroll,
-                    isContentScrolled = { listState.canScrollBackward },
-                    navigationIcon = { BackIconButton(onClick = leave) },
-                    actions = { moreButton() },
-                )
-            }
-        }) { padding ->
-            Box(Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize().scrollEndHaptic()
-                        .appBarOverscroll(scroll).nestedScroll(scroll.nestedScrollConnection),
-                    contentPadding = padding.pageListPadding(horizontal = 12.dp),
-                    overscrollEffect = null,
-                ) {
-                    when {
-                        !state.hasLoaded -> item("status") {
-                            ContentStatus(
-                                PaddingValues(0.dp), stringResource(Res.string.network_read_failed),
-                                loading = state.isLoading || issue.isBlank(), modifier = Modifier.fillParentMaxHeight(),
-                                onRetry = { viewModel.refresh() },
+        AppListPage(stringResource(Res.string.network_matching), leave, actions = moreButton) {
+            when {
+                !state.hasLoaded -> item("status") {
+                    ContentStatus(
+                        PaddingValues(0.dp), stringResource(Res.string.network_read_failed),
+                        loading = state.isLoading || issue.isBlank(), modifier = Modifier.fillParentMaxHeight(),
+                        onRetry = { viewModel.refresh() },
+                    )
+                }
+                else -> {
+                    val hasError = state.requiresReload || issue.isNotBlank()
+                    if (hasError) item("error") {
+                        StatusCard(
+                            issue.ifBlank { stringResource(Res.string.network_read_failed) },
+                            Modifier.padding(top = 12.dp),
+                            summary = if (state.requiresReload) stringResource(Res.string.routing_reload_draft) else null,
+                            onClick = if (state.requiresReload) viewModel::discardWifiAndReload else null,
+                        )
+                    } else if (wifi.ssids.isEmpty()) item("empty") {
+                        ContentStatus(PaddingValues(0.dp), stringResource(Res.string.wifi_empty_title),
+                            modifier = Modifier.fillParentMaxHeight(), hint = stringResource(Res.string.wifi_empty_hint))
+                    }
+                    if (wifi.ssids.isNotEmpty()) item("list-title") {
+                        SmallTitle(
+                            stringResource(if (whitelist) Res.string.wifi_whitelist_title else Res.string.wifi_blacklist_title),
+                            insideMargin = PaddingValues(start = 14.dp, end = 14.dp, bottom = 8.dp,
+                                top = if (hasError) 20.dp else firstSectionTitleTopPadding),
+                        )
+                    }
+                    itemsIndexed(wifi.ssids, key = { _, name -> "ssid:$name" }) { index, name ->
+                        if (index > 0) Spacer(Modifier.height(10.dp))
+                        AppContentCard(Modifier.fillMaxWidth()) {
+                            ArrowPreference(
+                                title = name,
+                                enabled = ready,
+                                holdDownState = showEditor && editor?.original == name,
+                                startAction = {
+                                    Icon(MiuixIcons.Symbol.Wlan.toImageVector(), null, Modifier.padding(end = 12.dp))
+                                },
+                                onClick = { openEditor(name) },
                             )
-                        }
-                        else -> {
-                            val hasError = state.requiresReload || issue.isNotBlank()
-                            if (hasError) item("error") {
-                                StatusCard(
-                                    issue.ifBlank { stringResource(Res.string.network_read_failed) },
-                                    Modifier.padding(top = 12.dp),
-                                    summary = if (state.requiresReload) stringResource(Res.string.routing_reload_draft) else null,
-                                    onClick = if (state.requiresReload) viewModel::discardWifiAndReload else null,
-                                )
-                            } else if (wifi.ssids.isEmpty()) item("empty") {
-                                ContentStatus(PaddingValues(0.dp), stringResource(Res.string.wifi_empty_title),
-                                    modifier = Modifier.fillParentMaxHeight(), hint = stringResource(Res.string.wifi_empty_hint))
-                            }
-                            if (wifi.ssids.isNotEmpty()) item("list-title") {
-                                SmallTitle(
-                                    stringResource(if (whitelist) Res.string.wifi_whitelist_title else Res.string.wifi_blacklist_title),
-                                    insideMargin = PaddingValues(start = 14.dp, end = 14.dp, bottom = 8.dp,
-                                        top = if (hasError) 20.dp else firstSectionTitleTopPadding),
-                                )
-                            }
-                            itemsIndexed(wifi.ssids, key = { _, name -> "ssid:$name" }) { index, name ->
-                                if (index > 0) Spacer(Modifier.height(10.dp))
-                                AppContentCard(Modifier.fillMaxWidth()) {
-                                    ArrowPreference(
-                                        title = name,
-                                        enabled = ready,
-                                        holdDownState = showEditor && editor?.original == name,
-                                        startAction = {
-                                            Icon(MiuixIcons.Symbol.Wlan.toImageVector(), null, Modifier.padding(end = 12.dp))
-                                        },
-                                        onClick = { openEditor(name) },
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -298,11 +273,12 @@ private fun ColumnScope.AddWifiNames(
             }
         }
     }
-    WifiDialogActions(
+    AppDialogActions(
+        modifier = Modifier.padding(horizontal = 24.dp),
         confirm = if (selected.isEmpty()) stringResource(Res.string.common_add)
             else stringResource(Res.string.wifi_add_selected, selected.size),
         enabled = ready && selected.isNotEmpty(),
-        onDismiss = onDismiss,
+        onCancel = onDismiss,
         onConfirm = { onSave((current + selected).distinct()) },
     )
 }
@@ -334,10 +310,11 @@ private fun EditWifiName(
         enabled = ready,
         onClick = { onSave(current - original) },
     )
-    WifiDialogActions(
+    AppDialogActions(
+        modifier = Modifier.padding(horizontal = 24.dp),
         confirm = stringResource(Res.string.save_text),
         enabled = ready && name.isNotEmpty() && !invalid,
-        onDismiss = onDismiss,
+        onCancel = onDismiss,
         onConfirm = { onSave(current.map { if (it == original) name else it }.distinct()) },
     )
 }
@@ -350,17 +327,6 @@ private fun WifiDialogMessage(message: String) {
         style = MiuixTheme.textStyles.footnote1,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
-}
-
-@Composable
-private fun WifiDialogActions(confirm: String, enabled: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        AppDialogButton(stringResource(Res.string.common_cancel), modifier = Modifier.weight(1f), onClick = onDismiss)
-        AppDialogButton(
-            confirm, modifier = Modifier.weight(1f), enabled = enabled,
-            role = DialogActionRole.Primary, onClick = onConfirm,
-        )
-    }
 }
 
 private fun validWifiName(name: String): Boolean = name.encodeToByteArray().size in 1..32 && name.none { it.isISOControl() }

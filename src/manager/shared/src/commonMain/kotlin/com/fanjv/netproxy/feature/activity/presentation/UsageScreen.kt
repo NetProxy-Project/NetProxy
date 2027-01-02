@@ -1,35 +1,35 @@
 package com.fanjv.netproxy.feature.activity.presentation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.formatBytes
 import com.fanjv.netproxy.feature.activity.data.*
-import com.fanjv.netproxy.feature.settings.presentation.SettingsList
 import com.fanjv.netproxy.shared.resources.*
-import org.jetbrains.compose.resources.stringResource
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.text.style.TextAlign
+import org.jetbrains.compose.resources.stringResource
+import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
 
 @Composable
 internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
@@ -37,7 +37,7 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
     val requested by model.requested.collectAsStateWithLifecycle()
     val query = state.query
     val report = state.report
-    var rank by remember { mutableStateOf(Dimension.App) }
+    var rank by rememberSaveable { mutableStateOf(Dimension.App) }
     val entries = report?.ranking(rank).orEmpty()
     var clear by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -59,9 +59,9 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
             )),
         )
         ManagerMenu(menuEntries, stringResource(Res.string.more_options)) { menu ->
-            SettingsList(stringResource(Res.string.activity_usage), back, snackbar, actions = menu, listState = listState,
+            AppListPage(stringResource(Res.string.activity_usage), back, snackbar, actions = menu, listState = listState,
                 verticalArrangement = if (entries.isEmpty()) CenterListNotice else Arrangement.Top, tabs = {
-                ActivityTabs(
+                AppTabs(
                     listOf(stringResource(Res.string.activity_day), stringResource(Res.string.activity_week),
                         stringResource(Res.string.activity_month)),
                     requested.period, Modifier.padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 12.dp),
@@ -71,7 +71,7 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
             }) {
                 if (report == null) {
                     if (state.failed) item { StatusMessage(stringResource(Res.string.activity_usage_failed), onRetry = model::reload) }
-                    return@SettingsList
+                    return@AppListPage
                 }
                 item("overview") {
                     AppContentCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
@@ -82,21 +82,23 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
                     }
                 }
                 item("dimensions") {
-                    ActivityTabs(names, rank.ordinal, Modifier.padding(top = 16.dp, bottom = if (entries.isEmpty()) pageListBottomGap else 16.dp)) {
+                    AppTabs(names, rank.ordinal, Modifier.padding(top = 16.dp, bottom = if (entries.isEmpty()) pageListBottomGap else 16.dp)) {
                         rank = Dimension.entries[it]
                     }
                 }
                 if (entries.isEmpty()) {
                     item("empty") { StatusMessage(stringResource(Res.string.activity_no_usage)) }
-                    return@SettingsList
+                    return@AppListPage
                 }
-                groupedCardItems("ranking", rankingItems(rank, entries) { entry ->
-                    model.show(query.copy(filter = rank to entry.name))
-                })
+                groupedCardRows(entries.size, { "ranking:$rank:${entries[it].name}" }) { index ->
+                    RankingRow(index, entries) { entry -> model.show(query.copy(filter = rank to entry.name)) }
+                }
             }
         }
-        UsageDetails(model, requested, names)
-        if (clear) ConfirmActivity(stringResource(Res.string.activity_clear), stringResource(Res.string.activity_clear_warning),
+        RetainedOverlay(requested.takeIf { it.filter != null }) { detail, show, finished ->
+            UsageDetails(model, detail, names, show, finished)
+        }
+        ConfirmActivity(clear, stringResource(Res.string.activity_clear), stringResource(Res.string.activity_clear_warning),
             { clear = false }) {
             clear = false
             run { model.clearUsage(); rank = Dimension.App }
@@ -105,7 +107,7 @@ internal fun UsageScreen(model: UsageViewModel, back: () -> Unit) {
 }
 
 @Composable
-private fun UsageDetails(model: UsageViewModel, requested: UsageQuery, names: List<String>) {
+private fun UsageDetails(model: UsageViewModel, requested: UsageQuery, names: List<String>, show: Boolean, finished: () -> Unit) {
     val (dimension, name) = requested.filter ?: return
     val title = stringResource(when (dimension) {
         Dimension.App -> Res.string.activity_app_details
@@ -113,7 +115,7 @@ private fun UsageDetails(model: UsageViewModel, requested: UsageQuery, names: Li
         Dimension.Node -> Res.string.activity_node_details
     })
     if (title.isEmpty()) return
-    AppBottomSheet(true, title, { model.show(requested.copy(filter = null)) }) {
+    AppBottomSheet(show, title, { model.show(requested.copy(filter = null)) }, onDismissFinished = finished) {
         val detail by model.details.collectAsStateWithLifecycle(null)
         val state = detail?.takeIf { it.query == requested }
         val report = state?.report
@@ -159,10 +161,12 @@ private fun UsageDetails(model: UsageViewModel, requested: UsageQuery, names: Li
                 val rows = report.ranking(other)
                 if (rows.isEmpty()) continue
                 val showAll = other in expanded
-                val visible = if (showAll) rows else rows.take(3)
-                val items = rankingItems(other, visible).toMutableList()
-                if (rows.size > 3) items += CardItem("expand") {
-                    Text(
+                val visible = if (showAll) rows.size else minOf(rows.size, 3)
+                cardSectionTitle(other.key, { names[other.ordinal] })
+                groupedCardRows(visible + if (rows.size > 3) 1 else 0, key = {
+                    if (it < visible) "${other.key}:row:${rows[it].name}" else "${other.key}:expand"
+                }) { index ->
+                    if (index < visible) RankingRow(index, rows) else Text(
                         if (showAll) stringResource(Res.string.activity_collapse)
                         else stringResource(Res.string.activity_show_all, rows.size),
                         Modifier.fillMaxWidth().clickable {
@@ -171,30 +175,28 @@ private fun UsageDetails(model: UsageViewModel, requested: UsageQuery, names: Li
                         style = textStyles.body2, textAlign = TextAlign.Center, color = colorScheme.primary,
                     )
                 }
-                groupedCardSection(other.key, { names[other.ordinal] }, items)
             }
         }
     }
 }
 
-private fun rankingItems(dimension: Dimension, entries: List<Traffic>, select: ((Traffic) -> Unit)? = null) =
-    entries.mapIndexed { i, entry ->
-        CardItem("$dimension:${entry.name}") {
-            val action = if (select == null) Modifier else Modifier.clickable { select(entry) }
-            Column(Modifier.fillMaxWidth().then(action).padding(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${i + 1}", color = colorScheme.primary, style = textStyles.body2)
-                    Text(entry.name.ifBlank { stringResource(Res.string.dashboard_mode_unknown) }, Modifier.weight(1f),
-                        maxLines = if (select == null) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis, style = textStyles.body2)
-                    Text(formatBytes(entry.sum), style = textStyles.body2)
-                }
-                Text(transfer(entry.upload, entry.download), style = textStyles.footnote1,
-                    color = colorScheme.onSurfaceVariantSummary)
-                Box(Modifier.padding(top = 6.dp).fillMaxWidth(entry.sum.toFloat() / entries.first().sum.coerceAtLeast(1))
-                    .height(3.dp).background(colorScheme.primary, RoundedCornerShape(2.dp)))
-            }
+@Composable
+private fun RankingRow(i: Int, entries: List<Traffic>, select: ((Traffic) -> Unit)? = null) {
+    val entry = entries[i]
+    val action = if (select == null) Modifier else Modifier.clickable { select(entry) }
+    Column(Modifier.fillMaxWidth().then(action).padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("${i + 1}", color = colorScheme.primary, style = textStyles.body2)
+            Text(entry.name.ifBlank { stringResource(Res.string.dashboard_mode_unknown) }, Modifier.weight(1f),
+                maxLines = if (select == null) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis, style = textStyles.body2)
+            Text(formatBytes(entry.sum), style = textStyles.body2)
         }
+        Text(transfer(entry.upload, entry.download), style = textStyles.footnote1,
+            color = colorScheme.onSurfaceVariantSummary)
+        Box(Modifier.padding(top = 6.dp).fillMaxWidth(entry.sum.toFloat() / entries.first().sum.coerceAtLeast(1))
+            .height(3.dp).background(colorScheme.primary, RoundedCornerShape(2.dp)))
     }
+}
 
 @Composable
 private fun PeriodHeader(report: Usage, offset: Int, select: (Int) -> Unit) {
@@ -202,12 +204,12 @@ private fun PeriodHeader(report: Usage, offset: Int, select: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AppBarButton({ select(offset + 1) }, report.earlier) {
             Icon(arrow, stringResource(Res.string.activity_earlier), Modifier.rotate(180f),
-                tint = if (report.earlier) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f))
+                tint = colorScheme.onSurface)
         }
         Text(report.range, Modifier.weight(1f), style = textStyles.body2, textAlign = TextAlign.Center)
         AppBarButton({ select(offset - 1) }, offset > 0) {
             Icon(arrow, stringResource(Res.string.activity_later),
-                tint = if (offset > 0) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f))
+                tint = colorScheme.onSurface)
         }
     }
 }

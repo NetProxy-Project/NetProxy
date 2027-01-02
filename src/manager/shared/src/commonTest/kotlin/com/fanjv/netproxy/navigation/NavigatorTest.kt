@@ -1,6 +1,9 @@
 package com.fanjv.netproxy.navigation
 
+import androidx.compose.foundation.pager.PagerState
 import kotlin.test.Test
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
@@ -8,6 +11,23 @@ import kotlin.test.assertTrue
 import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 
 class NavigatorTest {
+    @Test
+    fun immediateNavigationTracksThePagerAfterRapidSelections() {
+        val scope = MainScope()
+        try {
+            val pager = PagerState { 4 }
+            val navigation = MainPagerState(pager, scope)
+            for (index in listOf(3, 3, 1, 0)) {
+                navigation.animateToPage(index, immediate = true)
+                assertEquals(index, navigation.selectedPage)
+            }
+            pager.requestScrollToPage(2)
+            assertEquals(2, navigation.selectedPage)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test
     fun doubleClickOpensOneResourceAndAllowsImmediateReentryAfterBack() {
         val navigator = Navigator(navBackStackOf(Route.Main))

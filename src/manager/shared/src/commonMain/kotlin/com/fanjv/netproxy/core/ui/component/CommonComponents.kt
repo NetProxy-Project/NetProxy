@@ -1,9 +1,6 @@
 package com.fanjv.netproxy.core.ui.component
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -13,21 +10,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.fanjv.netproxy.navigation.Route
+import com.fanjv.netproxy.navigation.SidebarExitHandler
 import com.fanjv.netproxy.shared.resources.Res
 import com.fanjv.netproxy.shared.resources.back
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -35,7 +30,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
 @Composable
@@ -94,16 +88,18 @@ fun rememberCommitAction(
 }
 
 @Composable
-fun rememberCommitOnLeave(requestCommit: () -> Unit): (() -> Unit) -> Unit {
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { requestCommit() }
+internal fun rememberCommitOnLeave(route: Route, requestCommit: () -> Unit): (() -> Unit) -> Unit {
     var leaving by remember { mutableStateOf(false) }
-    return { action ->
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!leaving) requestCommit() }
+    val leave: (() -> Unit) -> Unit = { action ->
         if (!leaving) {
             leaving = true
             requestCommit()
             action()
         }
     }
+    SidebarExitHandler(route, leave)
+    return leave
 }
 
 /** 当模糊可用时创建模糊背景层（[LayerBackdrop]），否则返回 null。 */
@@ -123,34 +119,5 @@ fun BlurredBar(
 ) {
     CompositionLocalProvider(LocalBarBackdrop provides backdrop) {
         content()
-    }
-}
-
-/** 小号状态标签（带背景色的圆角文字）。 */
-@Composable
-fun StatusTag(
-    label: String,
-    modifier: Modifier = Modifier,
-    backgroundColor: Color,
-    contentColor: Color
-) {
-    Box(
-        modifier = modifier
-            .background(
-                color = backgroundColor,
-                shape = RoundedCornerShape(6.dp)
-            )
-    ) {
-        Text(
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-            text = label,
-            color = contentColor,
-            style = MiuixTheme.textStyles.footnote2.copy(
-                fontSize = 9.sp,
-                fontWeight = FontWeight(750)
-            ),
-            maxLines = 1,
-            softWrap = false
-        )
     }
 }

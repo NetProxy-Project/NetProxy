@@ -10,19 +10,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.ui.component.AppDropdown
+import com.fanjv.netproxy.core.ui.component.AppListPage
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.LocalManagerBackdrop
+import com.fanjv.netproxy.core.ui.component.SettingsIcon
 import com.fanjv.netproxy.core.ui.component.glassBackdrop
 import com.fanjv.netproxy.core.ui.component.groupedCardItems
 import com.fanjv.netproxy.core.ui.theme.AppThemeDefaults
 import com.fanjv.netproxy.core.ui.theme.keyColorOptions
-import com.fanjv.netproxy.core.ui.component.SettingsIcon
-import com.fanjv.netproxy.feature.settings.presentation.SettingsList
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.shared.resources.*
 import kotlin.math.round
@@ -44,7 +43,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 fun ThemeSettingsScreen(viewModel: ThemeControls) {
     val navigator = LocalNavigator.current
     val theme by viewModel.state.collectAsStateWithLifecycle()
-    SettingsList(stringResource(Res.string.settings_theme), back = { navigator.pop() }) {
+    AppListPage(stringResource(Res.string.settings_theme), back = { navigator.pop() }) {
         item(key = "theme_preview") { ThemePreviewCard() }
         groupedCardItems("theme_monet", buildList {
             add(CardItem("enabled") {

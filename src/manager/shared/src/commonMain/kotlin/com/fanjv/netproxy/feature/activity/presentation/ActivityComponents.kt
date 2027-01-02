@@ -1,39 +1,19 @@
 package com.fanjv.netproxy.feature.activity.presentation
 
-import com.fanjv.netproxy.core.ui.noticeMessage
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.formatBytes
+import com.fanjv.netproxy.core.ui.noticeMessage
 import com.fanjv.netproxy.shared.resources.*
-import org.jetbrains.compose.resources.stringResource
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.glass.GlassTabRow
-import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.basic.*
 
 @Composable
-internal fun ActivityTabs(tabs: List<String>, index: Int, modifier: Modifier, select: (Int) -> Unit) {
-    GlassTabRow(
-        tabs = tabs, selectedIndex = index, onSelect = select, backdrop = null,
-        colors = GlassTabRowDefaults.primaryColors().copy(selectedContentColor = colorScheme.onPrimary),
-        modifier = modifier.fillMaxWidth(),
-    )
-}
-
-
-@Composable
-internal fun ConfirmActivity(title: String, summary: String, cancel: () -> Unit, confirm: () -> Unit) {
-    AppDialog(true, title, summary, onDismissRequest = cancel) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppDialogButton(stringResource(Res.string.common_cancel), cancel, Modifier.weight(1f))
-            AppDialogButton(stringResource(Res.string.common_confirm), confirm, Modifier.weight(1f),
-                role = DialogActionRole.Destructive)
-        }
+internal fun ConfirmActivity(show: Boolean, title: String, summary: String, cancel: () -> Unit, confirm: () -> Unit) {
+    AppDialog(show, title, summary, onDismissRequest = cancel) {
+        AppDialogActions(cancel, enabled = show, role = DialogActionRole.Destructive, onConfirm = confirm)
     }
 }
 

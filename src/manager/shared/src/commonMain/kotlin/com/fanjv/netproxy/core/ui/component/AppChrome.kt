@@ -1,7 +1,9 @@
 package com.fanjv.netproxy.core.ui.component
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -15,21 +17,34 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.shared.resources.Res
+import com.fanjv.netproxy.shared.resources.common_cancel
+import com.fanjv.netproxy.shared.resources.common_confirm
 import com.fanjv.netproxy.shared.resources.save_text
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.BasicComponentColors
@@ -42,8 +57,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextFieldColors
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.*
-import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Ok
@@ -91,6 +106,52 @@ fun AppDialogButton(
     }
 }
 
+@Composable
+internal fun AppDialogActions(
+    onCancel: () -> Unit,
+    confirm: String = stringResource(Res.string.common_confirm),
+    enabled: Boolean = true,
+    role: DialogActionRole = DialogActionRole.Primary,
+    modifier: Modifier = Modifier,
+    cancelEnabled: Boolean = true,
+    cancel: String = stringResource(Res.string.common_cancel),
+    onConfirm: () -> Unit,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppDialogButton(cancel, onCancel, Modifier.weight(1f), enabled = cancelEnabled)
+        AppDialogButton(confirm, onConfirm, Modifier.weight(1f), enabled, role)
+    }
+}
+
+@Composable
+internal fun FormContent(actions: @Composable () -> Unit, fields: @Composable () -> Unit) {
+    val spacing = Arrangement.spacedBy(12.dp)
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = spacing) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = spacing) {
+            fields()
+        }
+        actions()
+    }
+}
+
+// 选中项清空后，保留退场动画所需的内容，不延长业务操作的生命周期。
+@Composable
+internal fun <T : Any> RetainedOverlay(value: T?, content: @Composable (T, Boolean, () -> Unit) -> Unit) {
+    var last by remember { mutableStateOf<T?>(null) }
+    val current by rememberUpdatedState(value)
+    val item = value ?: last ?: return
+    if (value != null) SideEffect { last = value }
+    content(item, value != null) { if (current == null) last = null }
+}
+
+private fun Modifier.overlayFocus(show: Boolean, dismiss: (() -> Unit)?): Modifier =
+    onKeyEvent {
+        if (it.key != Key.Escape || dismiss == null) false else {
+            if (show && it.type == KeyEventType.KeyUp) dismiss()
+            true
+        }
+    }.focusGroup()
+
 fun Modifier.appBarOverscroll(scroll: ScrollBehavior) =
     overScrollVertical(onOffsetChanged = { scroll.state.overscrollOffset = it })
 
@@ -113,7 +174,7 @@ fun AppBarButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composa
     GlassIconButton(
         onClick = { if (enabled) onClick() },
         backdrop = glassBackdrop(LocalBarBackdrop.current),
-        modifier = if (enabled) Modifier else Modifier.semantics { disabled() },
+        modifier = if (enabled) Modifier else Modifier.alpha(0.38f).semantics { disabled() },
         content = content,
     )
 }
@@ -127,7 +188,7 @@ internal fun AppBarSaveButton(enabled: Boolean, onSave: () -> Unit) {
 
 @Composable
 internal fun AppBarSavingIndicator() {
-    AppBarButton(onClick = {}, enabled = false) {
+    GlassIconButton(onClick = {}, modifier = Modifier.semantics { disabled() }) {
         InfiniteProgressIndicator(Modifier.size(20.dp))
     }
 }
@@ -168,7 +229,7 @@ fun AppTopAppBar(
         actions = { BarActions(actions) },
         showAlternateButtons = showAlternateActions,
         alternateActions = { BarActions(alternateActions) },
-        bottomContent = bottomContent)
+        bottomContent = { CompositionLocalProvider(LocalTabsScrolled provides scrolled, content = bottomContent) })
 }
 
 @Composable
@@ -179,6 +240,7 @@ fun AppDialog(
 ) {
     GlassDialog(onDismissRequest = { onDismissRequest?.invoke() }, show = show,
         backdrop = glassBackdrop(LocalManagerBackdrop.current), title = title, summary = summary,
+        modifier = Modifier.overlayFocus(show, onDismissRequest),
         onDismissFinished = onDismissFinished, insideMargin = insideMargin ?: DialogDefaults.insideMargin,
     ) {
         CompositionLocalProvider(LocalGlassCards provides true, content = content)
@@ -206,7 +268,7 @@ fun AppBottomSheet(
         ),
     ) {
         // 玻璃延伸至手势栏，控件留在安全区内。
-        Box(Modifier.navigationBarsPadding()) {
+        Box(Modifier.navigationBarsPadding().overlayFocus(show, onDismissRequest.takeIf { allowDismiss })) {
             CompositionLocalProvider(LocalGlassCards provides true, content = content)
         }
     }
@@ -245,7 +307,7 @@ fun ManagerMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val anchor = rememberGlassPopupAnchor()
-    val scene = rememberBlurBackdrop()
+    val scene = if (platformSupportsGlassBlur()) rememberBlurBackdrop() else null
     Box(Modifier.fillMaxSize()) {
         // 采样只包含页面和锚点，不包含浮层本身。
         Box(Modifier.fillMaxSize().then(if (scene == null) Modifier else Modifier.layerBackdrop(scene))) {
@@ -266,3 +328,16 @@ fun ManagerMenu(
 internal fun glassBackdrop(backdrop: LayerBackdrop?): LayerBackdrop? = backdrop?.takeIf { platformSupportsGlassBlur() }
 
 internal expect fun platformSupportsGlassBlur(): Boolean
+
+private val LocalTabsScrolled = compositionLocalOf { false }
+
+@Composable
+internal fun AppTabs(tabs: List<String>, index: Int, modifier: Modifier = Modifier, select: (Int) -> Unit) {
+    val backdrop = glassBackdrop(LocalBarBackdrop.current)
+    GlassSegmentedTabRow(
+        tabs = tabs, selectedIndex = index, onSelect = select, modifier = modifier.fillMaxWidth(),
+        backdrop = backdrop ?: rememberLayerBackdrop(),
+        surfaceAlpha = if (backdrop != null && LocalTabsScrolled.current) 1f else 0f,
+        shadow = null,
+    )
+}

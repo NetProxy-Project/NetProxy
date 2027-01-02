@@ -2,14 +2,11 @@ package com.fanjv.netproxy.feature.inbound.presentation
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.feature.inbound.data.*
 import com.fanjv.netproxy.shared.resources.*
@@ -48,7 +45,9 @@ internal fun LazyListScope.mixedSection(state: InboundUiState, vm: InboundViewMo
                 ArrowPreference(title = stringResource(Res.string.mixed_settings),
                     summary = if (':' in host) "[$host]:$port" else "$host:$port",
                     enabled = editable, onClick = { editing = true })
-                if (editing) MixedSheet(mixed, revision, { editing = false }, vm::setMixed)
+            AppBottomSheet(editing, stringResource(Res.string.mixed_settings), { editing = false }) {
+                MixedForm(mixed, revision, { editing = false }, vm::setMixed)
+            }
             })
             if (supportsSystemProxy) add(CardItem("mixed_system") {
                 SwitchPreference(title = stringResource(Res.string.mixed_system),
@@ -61,7 +60,7 @@ internal fun LazyListScope.mixedSection(state: InboundUiState, vm: InboundViewMo
 }
 
 @Composable
-private fun MixedSheet(
+private fun MixedForm(
     original: JsonObject, revision: String, dismiss: () -> Unit, save: (JsonObject, String) -> Unit,
 ) {
     val initial = remember { original }
@@ -76,47 +75,39 @@ private fun MixedSheet(
     val validPort = port.toIntOrNull() in 1..65535 && port.all { it in '0'..'9' }
     val validAuth = (username.isBlank() && password.isEmpty()) || (username.isNotBlank() && password.isNotEmpty())
     val validSystem = !initial.flagAt("set_system_proxy") || (address in localListeners && username.isBlank())
-    AppBottomSheet(true, stringResource(Res.string.mixed_settings), dismiss) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassTextField(value = host, onValueChange = { host = it }, modifier = Modifier.fillMaxWidth(),
-                    label = stringResource(Res.string.api_address), singleLine = true, colors = dialogTextFieldColors())
-                GlassTextField(value = port, onValueChange = { port = it }, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true,
-                    label = stringResource(Res.string.api_port), colors = dialogTextFieldColors(!validPort))
-                if (!validPort) FieldError(stringResource(Res.string.api_port_invalid))
-                if (users.size <= 1) {
-                    GlassTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(),
-                        label = stringResource(Res.string.mixed_user), singleLine = true, colors = dialogTextFieldColors())
-                    GlassTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true,
-                        label = stringResource(Res.string.password_only), visualTransformation = PasswordVisualTransformation(),
-                        colors = dialogTextFieldColors())
-                }
-                if (!validSystem) FieldError(stringResource(Res.string.mixed_system_unavailable))
-                if (!validAuth) FieldError(stringResource(Res.string.mixed_auth_hint))
-                if (address != "127.0.0.1" && address != "::1") {
-                    Text(stringResource(Res.string.mixed_lan), style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                }
+    FormContent(actions = {
+        AppDialogActions(dismiss, stringResource(Res.string.save_text), cancel = platformSystemLabel("cancel"),
+            enabled = validPort && address.isNotBlank() && validAuth && validSystem) {
+            val auth = when {
+                users.size > 1 -> users
+                username.isBlank() -> null
+                else -> buildJsonArray { addJsonObject { put("username", username); put("password", password) } }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppDialogButton(platformSystemLabel("cancel"), modifier = Modifier.weight(1f), onClick = dismiss)
-                AppDialogButton(stringResource(Res.string.save_text), modifier = Modifier.weight(1f),
-                    role = DialogActionRole.Primary, enabled = validPort && address.isNotBlank() && validAuth && validSystem,
-                    onClick = {
-                        val auth = when {
-                            users.size > 1 -> users
-                            username.isBlank() -> null
-                            else -> buildJsonArray { addJsonObject { put("username", username); put("password", password) } }
-                        }
-                        val next = initial.withFields("listen" to JsonPrimitive(address),
-                            "listen_port" to JsonPrimitive(port.toInt()), "users" to auth)
-                        if (initial != next) save(next, expected)
-                        dismiss()
-                    })
-            }
+            val next = initial.withFields("listen" to JsonPrimitive(address),
+                "listen_port" to JsonPrimitive(port.toInt()), "users" to auth)
+            if (initial != next) save(next, expected)
+            dismiss()
+        }
+    }) {
+        GlassTextField(value = host, onValueChange = { host = it }, modifier = Modifier.fillMaxWidth(),
+            label = stringResource(Res.string.api_address), singleLine = true, colors = dialogTextFieldColors())
+        GlassTextField(value = port, onValueChange = { port = it }, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true,
+            label = stringResource(Res.string.api_port), colors = dialogTextFieldColors(!validPort))
+        if (!validPort) FieldError(stringResource(Res.string.api_port_invalid))
+        if (users.size <= 1) {
+            GlassTextField(value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(),
+                label = stringResource(Res.string.mixed_user), singleLine = true, colors = dialogTextFieldColors())
+            GlassTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true,
+                label = stringResource(Res.string.password_only), visualTransformation = PasswordVisualTransformation(),
+                colors = dialogTextFieldColors())
+        }
+        if (!validSystem) FieldError(stringResource(Res.string.mixed_system_unavailable))
+        if (!validAuth) FieldError(stringResource(Res.string.mixed_auth_hint))
+        if (address != "127.0.0.1" && address != "::1") {
+            Text(stringResource(Res.string.mixed_lan), style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
         }
     }
 }

@@ -3,34 +3,35 @@ package com.fanjv.netproxy.feature.routing.presentation
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.ui.component.AppBarButton
+import com.fanjv.netproxy.core.ui.component.AppListPage
 import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.ContentStatus
-import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.core.ui.component.firstSectionTitleTopPadding
-import androidx.compose.runtime.key
+import com.fanjv.netproxy.core.ui.component.groupedCardSection
 import com.fanjv.netproxy.feature.routing.model.MAIN_CONFIG
-import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.RuleField
+import com.fanjv.netproxy.feature.routing.model.RuleTarget
 import com.fanjv.netproxy.feature.routing.model.SimpleRule
 import com.fanjv.netproxy.feature.routing.model.policyRule
 import com.fanjv.netproxy.feature.routing.model.simpleRule
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
+import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
-import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 enum class RuleSection(val title: org.jetbrains.compose.resources.StringResource) {
     Apps(Res.string.routing_section_apps),
@@ -75,9 +76,10 @@ fun RoutingRulesScreen(onBack: () -> Unit, viewModel: RoutingRulesViewModel) {
         onPauseOrDispose { }
     }
 
-    RoutingPage(
+    AppListPage(
         title = stringResource(Res.string.routing_rules),
-        onBack = onBack,
+        back = onBack,
+        form = true,
         actions = {
             AppBarButton(onClick = { viewModel.openEditor(null, null) }, enabled = state.canAdd) {
                 Icon(MiuixIcons.Symbol.Add.toImageVector(), stringResource(Res.string.routing_add))

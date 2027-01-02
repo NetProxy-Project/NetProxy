@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -93,10 +92,6 @@ internal fun PickerStatus(message: String?, onCancel: () -> Unit, onRetry: () ->
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(message, Modifier.fillMaxWidth(), style = MiuixTheme.textStyles.body1,
             color = MiuixTheme.colorScheme.onSurfaceSecondary, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppDialogButton(stringResource(Res.string.common_cancel), onCancel, Modifier.weight(1f))
-            AppDialogButton(stringResource(Res.string.common_retry), onRetry, Modifier.weight(1f),
-                role = DialogActionRole.Primary)
-        }
+        AppDialogActions(onCancel, stringResource(Res.string.common_retry), onConfirm = onRetry)
     }
 }

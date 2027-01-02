@@ -1,8 +1,14 @@
 package com.fanjv.netproxy.feature.activity.presentation
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -12,22 +18,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.ui.component.*
 import com.fanjv.netproxy.core.ui.formatBytes
 import com.fanjv.netproxy.feature.activity.data.*
-import com.fanjv.netproxy.feature.settings.presentation.SettingsList
+import com.fanjv.netproxy.feature.catalog.presentation.subscriptions.formatDate
 import com.fanjv.netproxy.shared.resources.*
+import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import com.fanjv.netproxy.feature.catalog.presentation.subscriptions.formatDate
-import kotlin.time.Instant
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal enum class RequestStatus(val label: StringResource) {
     Active(Res.string.activity_active), Closed(Res.string.activity_closed), All(Res.string.activity_all);
@@ -54,40 +54,53 @@ internal fun Connections.rows(filter: RequestStatus, term: String, sort: Request
 internal fun RequestsScreen(model: RequestsViewModel, back: () -> Unit) {
     val result by model.connections.collectAsStateWithLifecycle()
     val snapshot = result?.getOrNull()
-    var status by remember { mutableStateOf(RequestStatus.Active) }
-    var sort by remember { mutableStateOf(RequestSort.Time) }
-    var query by remember { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf(RequestStatus.Active) }
+    var sort by rememberSaveable { mutableStateOf(RequestSort.Time) }
+    var query by rememberSaveable { mutableStateOf("") }
     val selected by model.detail.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    LaunchedEffect(status, query, sort) { listState.scrollToItem(0) }
     LaunchedEffect(snapshot?.online) {
         if (snapshot?.online != true) confirm = false
     }
-    val filtered by produceState<List<Connection>?>(null, snapshot, status, query, sort) {
-        val term = query.trim()
-        val filter = status
-        val order = sort
-        value = when {
-            snapshot == null -> null
-            term.isEmpty() && filter == RequestStatus.Active && order == RequestSort.Time -> snapshot.rows(filter, term, order)
-            else -> withContext(Dispatchers.Default) { snapshot.rows(filter, term, order) }
+    val term = query.trim()
+    val filtered = when {
+        snapshot == null -> null
+        status == RequestStatus.Active && sort == RequestSort.Time && term.isEmpty() ->
+            snapshot.rows(status, term, sort)
+        else -> {
+            val filter = status
+            val order = sort
+            val result by produceState<List<Connection>?>(null, snapshot, filter, term, order) {
+                value = withContext(Dispatchers.Default) { snapshot.rows(filter, term, order) }
+            }
+            result
         }
     }
-    val rows = if (snapshot != null) filtered.orEmpty() else emptyList()
+    val rows = filtered.orEmpty()
     ActivityActions { snackbar, run ->
         ManagerMenu(listOf(DropdownEntry(items = listOf(
             DropdownItem(text = stringResource(Res.string.activity_status), children = RequestStatus.entries.map { option ->
-                DropdownItem(text = stringResource(option.label), selected = status == option, onClick = { status = option })
+                DropdownItem(text = stringResource(option.label), selected = status == option, onClick = {
+                    if (status != option) {
+                        status = option
+                        listState.requestScrollToItem(0)
+                    }
+                })
             }),
             DropdownItem(text = stringResource(Res.string.node_sort), children = RequestSort.entries.map { option ->
-                DropdownItem(text = stringResource(option.label), selected = sort == option, onClick = { sort = option })
+                DropdownItem(text = stringResource(option.label), selected = sort == option, onClick = {
+                    if (sort != option) {
+                        sort = option
+                        listState.requestScrollToItem(0)
+                    }
+                })
             }),
             DropdownItem(text = stringResource(Res.string.activity_close_all), enabled = (snapshot?.total ?: 0) > 0,
                 onClick = { confirm = true }),
         ))), stringResource(Res.string.more_options)) { menu ->
-            SettingsList(stringResource(Res.string.activity_requests), back, snackbar, actions = menu, listState = listState,
-                tabs = { RequestSearch(query) { query = it } },
+            AppListPage(stringResource(Res.string.activity_requests), back, snackbar, actions = menu, listState = listState,
+                tabs = { RequestSearch(query) { query = it; listState.requestScrollToItem(0) } },
                 verticalArrangement = if (rows.isEmpty()) Arrangement.Center else Arrangement.spacedBy(8.dp)) {
                 if (rows.isEmpty()) item("empty") {
                     StatusMessage(when {
@@ -100,16 +113,17 @@ internal fun RequestsScreen(model: RequestsViewModel, back: () -> Unit) {
                 }
                 // 固定首位，避免新请求被挤到顶栏下；下滑后仍按连接 ID 保持阅读位置。
                 itemsIndexed(rows, key = { index, item -> if (index == 0) 0 else item.id }) { _, connection ->
-                    RequestCard(connection) { model.select(connection) }
+                    val latest by rememberUpdatedState(connection)
+                    RequestCard(connection) { model.select(latest) }
                 }
             }
         }
-        selected?.let { detail ->
-            RequestDetails(detail.item, detail.canClose, { model.select(null) }) {
+        RetainedOverlay(selected) { detail, show, finished ->
+            RequestDetails(show, finished, detail.item, detail.canClose, { model.select(null) }) {
                 run { model.disconnect(detail.item.id) }
             }
         }
-        if (confirm) ConfirmActivity(stringResource(Res.string.activity_close_all),
+        ConfirmActivity(confirm, stringResource(Res.string.activity_close_all),
             stringResource(Res.string.activity_disconnect_warning), { confirm = false }) {
             confirm = false
             run { model.disconnect(null) }
@@ -144,16 +158,29 @@ private fun RequestSearch(query: String, onChange: (String) -> Unit) {
 
 @Composable
 private fun RequestCard(connection: Connection, onClick: () -> Unit) = with(connection) {
+    val summary = app.ifBlank { if (domain.isNotBlank()) destination else "" }
+    RequestCardContent(
+        network.ifBlank { protocol }, target, summary, closed == 0L, inbound, outbound,
+        transfer(upload, download),
+        if (closed == 0L) transfer(uploadRate, downloadRate, true) else connectionDate(closed),
+        onClick,
+    )
+}
+
+// 流量计数每秒更新；格式化后的文本不变时，整张卡片可跳过重组。
+@Composable
+private fun RequestCardContent(
+    protocol: String, target: String, subtitle: String, active: Boolean, inbound: String, outbound: String,
+    total: String, detail: String, onClick: () -> Unit,
+) {
     AppContentCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp), onClick = onClick) {
-        val active = closed == 0L
         val unknown = stringResource(Res.string.dashboard_mode_unknown)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppBadge(network.ifBlank { protocol }.uppercase().ifBlank { unknown }, BadgeTone.INFO)
+            AppBadge(protocol.uppercase().ifBlank { unknown }, BadgeTone.INFO)
             Text(target, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = textStyles.body1)
             if (active) AppBadge(stringResource(Res.string.activity_active), BadgeTone.SUCCESS)
             else AppBadge(stringResource(Res.string.activity_closed), BadgeTone.NEUTRAL)
         }
-        val subtitle = app.ifBlank { if (domain.isNotBlank()) destination else "" }
         if (subtitle.isNotBlank()) {
             Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = textStyles.body2, color = colorScheme.onSurfaceVariantSummary)
@@ -161,9 +188,7 @@ private fun RequestCard(connection: Connection, onClick: () -> Unit) = with(conn
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1.4f)) {
-                Text(transfer(upload, download), style = textStyles.footnote1)
-                val detail = if (active) transfer(uploadRate, downloadRate, true)
-                    else connectionDate(closed)
+                Text(total, style = textStyles.footnote1)
                 Text(detail, style = textStyles.footnote1, color = colorScheme.onSurfaceVariantSummary)
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -177,11 +202,11 @@ private fun RequestCard(connection: Connection, onClick: () -> Unit) = with(conn
 }
 
 @Composable
-private fun RequestDetails(item: Connection, canClose: Boolean, dismiss: () -> Unit, disconnect: () -> Unit) {
+private fun RequestDetails(show: Boolean, finished: () -> Unit, item: Connection, canClose: Boolean, dismiss: () -> Unit, disconnect: () -> Unit) {
     val title = stringResource(Res.string.activity_details)
     // Web 首帧的本地化文本可能尚未加载，等标题就绪再创建弹层。
     if (title.isEmpty()) return
-    AppBottomSheet(true, title, dismiss) {
+    AppBottomSheet(show, title, dismiss, onDismissFinished = finished) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SelectionContainer {

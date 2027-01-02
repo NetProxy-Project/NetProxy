@@ -1,28 +1,25 @@
 package com.fanjv.netproxy.feature.settings.presentation
 
-import com.fanjv.netproxy.core.ui.UiText
-import com.fanjv.netproxy.core.ui.noticeMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fanjv.netproxy.core.api.ApiConnection
 import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.core.config.OfficialRelease
-import com.fanjv.netproxy.core.config.UpdateChannel
 import com.fanjv.netproxy.core.config.ReleaseInstaller
+import com.fanjv.netproxy.core.config.UpdateChannel
+import com.fanjv.netproxy.core.ui.UiText
 import com.fanjv.netproxy.core.ui.component.*
-import com.fanjv.netproxy.core.api.ApiConnection
+import com.fanjv.netproxy.core.ui.noticeMessage
 import com.fanjv.netproxy.feature.settings.model.HostApi
 import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
@@ -30,10 +27,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private data class ResetRequest(val target: String?, val title: String, val revision: String)
 
@@ -101,7 +98,7 @@ internal fun ModuleSettingsScreen(
         }
     }
 
-    SettingsList(stringResource(Res.string.module_management), back, { AppSnackbarHost(snackbar) }) {
+    AppListPage(stringResource(Res.string.module_management), back, { AppSnackbarHost(snackbar) }) {
         if (autoStart) groupedCardSection("host", { stringResource(Res.string.settings_section_general) }, listOf(
             CardItem("autoStart") {
                 if (settings.error != UiText.Empty) {
@@ -177,39 +174,35 @@ internal fun ModuleSettingsScreen(
             if (retry != null) connect(retry)
         })
     }
-    if (!busy && api == null && request == null) offer?.let { update ->
-        ReleaseDialog(update, localInstaller) { message ->
+    RetainedOverlay(offer?.takeIf { !busy && api == null && request == null }) { update, show, finished ->
+        ReleaseDialog(update, localInstaller, show, finished) { message ->
             offer = null
             if (message != null) scope.launch { snackbar.notifyUser(message, isError = true) }
         }
     }
-    request?.let { pending ->
+    RetainedOverlay(request) { pending, show, finished ->
         val all = pending.target == null
-        AppDialog(true, title = if (all) clearAll else stringResource(Res.string.module_restore), onDismissRequest = { request = null }) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(if (all) stringResource(Res.string.module_clear_confirm, address, ApiConnection.Default.address.removePrefix("http://"))
-                    else stringResource(Res.string.module_reset_confirm, pending.title))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppDialogButton(stringResource(Res.string.common_cancel), modifier = Modifier.weight(1f), onClick = { request = null })
-                    AppDialogButton(stringResource(if (all) Res.string.module_clear else Res.string.common_confirm), modifier = Modifier.weight(1f),
-                        role = DialogActionRole.Destructive, enabled = ready, onClick = {
-                            request = null
-                            run {
-                                if (pending.target != null) {
-                                    if (viewModel.reset(pending.target, pending.revision)) scope.launch { snackbar.notifyUser(restored) }
-                                } else {
-                                    val current = readConnection()
-                                    viewModel.clearData(pending.revision)
-                                    if (current.isLoopback && confirmConnection(ApiConnection.Default, reconnect)) {
-                                        viewModel.refresh(includeWifi = false)
-                                        scope.launch { snackbar.notifyUser(cleared) }
-                                    } else {
-                                        disconnect()
-                                        connect(if (current.isLoopback) ApiConnection.Default else current.copy(secret = ""))
-                                    }
-                                }
-                            }
-                        })
+        AppDialog(show, title = if (all) clearAll else stringResource(Res.string.module_restore),
+            summary = if (all) stringResource(Res.string.module_clear_confirm, address, ApiConnection.Default.address.removePrefix("http://"))
+                else stringResource(Res.string.module_reset_confirm, pending.title),
+            onDismissRequest = { request = null }, onDismissFinished = finished) {
+            AppDialogActions({ request = null }, stringResource(if (all) Res.string.module_clear else Res.string.common_confirm),
+                enabled = show && ready, role = DialogActionRole.Destructive) {
+                request = null
+                run {
+                    if (pending.target != null) {
+                        if (viewModel.reset(pending.target, pending.revision)) scope.launch { snackbar.notifyUser(restored) }
+                    } else {
+                        val current = readConnection()
+                        viewModel.clearData(pending.revision)
+                        if (current.isLoopback && confirmConnection(ApiConnection.Default, reconnect)) {
+                            viewModel.refresh(includeWifi = false)
+                            scope.launch { snackbar.notifyUser(cleared) }
+                        } else {
+                            disconnect()
+                            connect(if (current.isLoopback) ApiConnection.Default else current.copy(secret = ""))
+                        }
+                    }
                 }
             }
         }
@@ -217,7 +210,7 @@ internal fun ModuleSettingsScreen(
 }
 
 @Composable
-private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller?, dismiss: (String?) -> Unit) {
+private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller?, show: Boolean, finished: () -> Unit, dismiss: (String?) -> Unit) {
     val uri = LocalUriHandler.current
     val android = installer?.platform == "android"
     var downloading by remember { mutableStateOf(false) }
@@ -225,7 +218,7 @@ private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller?
     val saved = stringResource(Res.string.module_saved)
     val failed = stringResource(Res.string.module_update_failed)
     val openFailed = stringResource(Res.string.module_installer_failed)
-    if (downloading && installer != null) {
+    if (show && downloading && installer != null) {
         LaunchedEffect(release) {
             try {
                 installer.install(release) { progress = it }
@@ -237,7 +230,7 @@ private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller?
             }
         }
     }
-    AppDialog(true, title = stringResource(Res.string.module_available, release.displayVersion),
+    AppDialog(show, onDismissFinished = finished, title = stringResource(Res.string.module_available, release.displayVersion),
         summary = stringResource(when {
             installer == null -> Res.string.module_open_release
             android -> Res.string.module_install_android
@@ -248,24 +241,20 @@ private fun ReleaseDialog(release: OfficialRelease, installer: ReleaseInstaller?
             if (downloading) {
                 LinearProgressIndicator(progress = { progress / 100f })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppDialogButton(stringResource(Res.string.common_cancel), modifier = Modifier.weight(1f),
-                    onClick = { dismiss(null) })
-                AppDialogButton(
-                    if (downloading) "$progress%" else stringResource(
-                        if (installer == null || android) Res.string.dashboard_download else Res.string.common_update
-                    ),
-                    modifier = Modifier.weight(1f), role = DialogActionRole.Primary, enabled = !downloading,
-                    onClick = {
-                        if (installer != null) downloading = true
-                        else {
-                            val opened = runCatching {
-                                uri.openUri("https://github.com/NetProxy-Project/NetProxy/releases/${release.channel.page}")
-                            }
-                            dismiss(if (opened.isFailure) failed else null)
-                        }
-                    },
-                )
+            AppDialogActions(
+                onCancel = { dismiss(null) },
+                confirm = if (downloading) "$progress%" else stringResource(
+                    if (installer == null || android) Res.string.dashboard_download else Res.string.common_update
+                ),
+                enabled = show && !downloading,
+            ) {
+                if (installer != null) downloading = true
+                else {
+                    val opened = runCatching {
+                        uri.openUri("https://github.com/NetProxy-Project/NetProxy/releases/${release.channel.page}")
+                    }
+                    dismiss(if (opened.isFailure) failed else null)
+                }
             }
         }
     }

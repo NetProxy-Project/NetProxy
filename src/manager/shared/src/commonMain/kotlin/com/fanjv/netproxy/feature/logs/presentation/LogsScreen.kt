@@ -1,22 +1,15 @@
 package com.fanjv.netproxy.feature.logs.presentation
 
-import org.jetbrains.compose.resources.getString
-import com.fanjv.netproxy.core.ui.component.notifyUser
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,52 +20,44 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fanjv.netproxy.shared.resources.*
 import com.fanjv.netproxy.core.ui.component.AppDialog
-import com.fanjv.netproxy.core.ui.component.AppDialogButton
+import com.fanjv.netproxy.core.ui.component.AppDialogActions
+import com.fanjv.netproxy.core.ui.component.AppListPage
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
-import com.fanjv.netproxy.core.ui.component.BackIconButton
+import com.fanjv.netproxy.core.ui.component.AppTabs
 import com.fanjv.netproxy.core.ui.component.ContentStatus
-import com.fanjv.netproxy.core.ui.component.BlurredBar
-import com.fanjv.netproxy.core.ui.component.CardItem
 import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import com.fanjv.netproxy.core.ui.component.ManagerMenu
-import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import com.fanjv.netproxy.core.ui.component.deferredTopPadding
-import com.fanjv.netproxy.core.ui.component.groupedCardItems
+import com.fanjv.netproxy.core.ui.component.groupedCardRows
+import com.fanjv.netproxy.core.ui.component.notifyUser
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
-import com.fanjv.netproxy.core.ui.component.pageListPadding
-import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.feature.logs.data.LogItem
 import com.fanjv.netproxy.feature.logs.data.LogLevel
 import com.fanjv.netproxy.feature.logs.data.LogType
+import com.fanjv.netproxy.shared.resources.*
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.glass.GlassTabRow
-import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import kotlin.math.abs
 
 data class LogReportActions(val save: () -> Unit, val share: (() -> Unit)? = null)
 
@@ -94,9 +79,9 @@ fun LogsScreen(
         scope.launch { snackbarHostState.notifyUser(message, isError) }
     }
 
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
-    var isCardView by remember { mutableStateOf(true) }
-    var level by remember { mutableStateOf<LogLevel?>(null) }
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var isCardView by rememberSaveable { mutableStateOf(true) }
+    var level by rememberSaveable { mutableStateOf<LogLevel?>(null) }
     var clearTarget by remember { mutableStateOf<LogType?>(null) }
 
     val currentType = remember(selectedTabIndex) {
@@ -129,7 +114,6 @@ fun LogsScreen(
     val dynamicTopPadding = remember(scrollBehavior) {
         { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
-    val backdrop = rememberBlurBackdrop()
 
     val canChangeView = !content.loading && (content.entries.isNotEmpty() || content.error.isEmpty())
     val canScroll = logs.isNotEmpty()
@@ -241,80 +225,41 @@ fun LogsScreen(
         ),
         description = stringResource(Res.string.more_options),
     ) { moreButton ->
-        Scaffold(
-            snackbarHost = { AppSnackbarHost(snackbarHostState) },
-            topBar = {
-                BlurredBar(backdrop) {
-                    TopAppBar(
-                        title = stringResource(Res.string.logs) + (level?.let { " · ${it.label()}" } ?: ""),
-                        navigationIcon = {
-                            BackIconButton(onClick = onBack)
-                        },
-                        actions = { moreButton() },
-                        scrollBehavior = scrollBehavior,
-                        isContentScrolled = { listState.canScrollBackward },
-                        bottomContent = {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp)
-                                    .padding(bottom = 6.dp)
-                                    .deferredTopPadding(dynamicTopPadding)
-                            ) {
-                                GlassTabRow(
-                                    tabs = tabs,
-                                    selectedIndex = selectedTabIndex,
-                                    onSelect = { selectedTabIndex = it },
-                                    backdrop = null,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = GlassTabRowDefaults.primaryColors().copy(
-                                        selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                    ),
-                                )
-                            }
-                        }
+        AppListPage(
+            title = stringResource(Res.string.logs) + (level?.let { " · ${it.label()}" } ?: ""),
+            back = onBack, snackbar = { AppSnackbarHost(snackbarHostState) }, actions = moreButton,
+            scrollBehavior = scrollBehavior, listState = listState, topPadding = 6.dp,
+            tabs = {
+                AppTabs(tabs, selectedTabIndex, Modifier.padding(horizontal = 12.dp)
+                    .padding(bottom = 6.dp).deferredTopPadding(dynamicTopPadding)) { selectedTabIndex = it }
+            },
+        ) {
+            if (logs.isEmpty()) {
+                item {
+                    ContentStatus(
+                        padding = PaddingValues(0.dp),
+                        text = stringResource(when {
+                            content.entries.isNotEmpty() -> Res.string.no_matching_logs
+                            content.error.isNotEmpty() -> Res.string.logs_read_failed
+                            else -> Res.string.no_logs
+                        }),
+                        loading = content.loading,
+                        onRetry = if (content.error.isNotEmpty() && content.entries.isEmpty())
+                            ({ viewModel.refresh(currentType) }) else null,
+                        modifier = Modifier.fillParentMaxSize(),
                     )
                 }
-            },
-        ) { innerPadding ->
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .scrollEndHaptic()
-                    .appBarOverscroll(scrollBehavior)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = innerPadding.pageListPadding(top = 6.dp, horizontal = 12.dp),
-                overscrollEffect = null
-            ) {
-                if (logs.isEmpty()) {
-                    item {
-                        ContentStatus(
-                            padding = PaddingValues(0.dp),
-                            text = stringResource(when {
-                                content.entries.isNotEmpty() -> Res.string.no_matching_logs
-                                content.error.isNotEmpty() -> Res.string.logs_read_failed
-                                else -> Res.string.no_logs
-                            }),
-                            loading = content.loading,
-                                onRetry = if (content.error.isNotEmpty() && content.entries.isEmpty())
-                                    ({ viewModel.refresh(currentType) }) else null,
-                            modifier = Modifier.fillParentMaxSize(),
-                        )
+            } else {
+                if (isCardView) {
+                    itemsIndexed(logs) { index, item ->
+                        if (index > 0) Spacer(Modifier.height(12.dp))
+                        LogItemCard(item = item, type = currentType)
                     }
                 } else {
-                    if (isCardView) {
-                        itemsIndexed(logs) { index, item ->
-                            if (index > 0) Spacer(Modifier.height(12.dp))
-                            LogItemCard(item = item, type = currentType)
-                        }
-                    } else {
-                        rawLogItems(logs = logs)
-                    }
-                    // 保留跳转锚点，最后一条日志可能超过一屏。
-                    item("end") {}
+                    rawLogItems(logs = logs)
                 }
+                // 保留跳转锚点，最后一条日志可能超过一屏。
+                item("end") {}
             }
         }
     }
@@ -324,53 +269,36 @@ fun LogsScreen(
         title = stringResource(Res.string.clear_logs_now),
         onDismissRequest = { clearTarget = null },
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppDialogButton(
-                text = stringResource(Res.string.common_cancel),
-                modifier = Modifier.weight(1f),
-                onClick = { clearTarget = null },
-            )
-            AppDialogButton(
-                text = stringResource(Res.string.common_confirm),
-                modifier = Modifier.weight(1f),
-                role = DialogActionRole.Destructive,
-                onClick = {
-                    val target = clearTarget
-                    clearTarget = null
-                    if (target != null) {
-                        viewModel.clear(target) { success ->
-                            showMessage(
-                                if (success) clearSuccessMessage else clearFailedMessage,
-                                isError = !success,
-                            )
-                        }
-                    }
-                },
-            )
+        AppDialogActions({ clearTarget = null }, role = DialogActionRole.Destructive) {
+            val target = clearTarget
+            clearTarget = null
+            if (target != null) {
+                viewModel.clear(target) { success ->
+                    showMessage(
+                        if (success) clearSuccessMessage else clearFailedMessage,
+                        isError = !success,
+                    )
+                }
+            }
         }
     }
 }
 
 private fun LazyListScope.rawLogItems(logs: List<LogItem>) {
-    groupedCardItems(
-        keyPrefix = "raw-log",
-        items = logs.mapIndexed { index, item ->
-            CardItem(key = index.toString()) {
-                Text(
-                    text = item.rawLine,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = 12.dp,
-                            end = 12.dp,
-                            top = if (index == 0) 13.dp else 1.dp,
-                            bottom = if (index == logs.lastIndex) 13.dp else 1.dp,
-                        )
+    groupedCardRows(logs.size, { "raw-log:$it" }) { index ->
+        Text(
+            text = logs[index].rawLine,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            color = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = if (index == 0) 13.dp else 1.dp,
+                    bottom = if (index == logs.lastIndex) 13.dp else 1.dp,
                 )
-            }
-        }
-    )
+        )
+    }
 }

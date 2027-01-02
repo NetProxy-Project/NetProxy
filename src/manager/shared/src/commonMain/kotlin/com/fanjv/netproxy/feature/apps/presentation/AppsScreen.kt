@@ -1,37 +1,12 @@
 package com.fanjv.netproxy.feature.apps.presentation
 
-import com.fanjv.netproxy.core.ui.resolve
-import androidx.compose.ui.platform.LocalClipboard
-import com.fanjv.netproxy.core.ui.component.copyText
-import com.fanjv.netproxy.core.ui.component.pasteText
-import com.fanjv.netproxy.core.ui.component.systemConfirmsCopy
-import com.fanjv.netproxy.core.ui.component.notifyUser
-import com.fanjv.netproxy.core.ui.noticeMessage
-import com.fanjv.netproxy.core.ui.component.StatusCard
-import com.fanjv.netproxy.core.ui.component.ContentStatus
-import com.fanjv.netproxy.core.ui.component.PlatformBackHandler
-import androidx.compose.ui.platform.LocalLocale
-import com.fanjv.netproxy.core.ui.component.platformAppIcon
-import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
-import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import com.fanjv.netproxy.core.ui.component.AppDialog
-import com.fanjv.netproxy.core.ui.component.AppDialogButton
-import com.fanjv.netproxy.core.ui.component.DialogActionRole
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +14,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -48,66 +26,93 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.CancellationException
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
-import com.fanjv.netproxy.shared.resources.*
+import com.fanjv.netproxy.core.ui.component.AppBadge
+import com.fanjv.netproxy.core.ui.component.AppBarButton as IconButton
+import com.fanjv.netproxy.core.ui.component.AppContentCard
+import com.fanjv.netproxy.core.ui.component.AppDialog
+import com.fanjv.netproxy.core.ui.component.AppDialogActions
+import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
+import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import com.fanjv.netproxy.core.ui.component.BackIconButton
+import com.fanjv.netproxy.core.ui.component.BadgeTone
 import com.fanjv.netproxy.core.ui.component.BlurredBar
+import com.fanjv.netproxy.core.ui.component.ContentStatus
 import com.fanjv.netproxy.core.ui.component.ManagerMenu
-import com.fanjv.netproxy.core.ui.component.windowControls
-import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
-import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
-import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
-import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
-import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.Close
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.graphics.graphicsLayer
-import com.fanjv.netproxy.core.ui.component.StatusTag
+import com.fanjv.netproxy.core.ui.component.PlatformBackHandler
+import com.fanjv.netproxy.core.ui.component.RetainedOverlay
+import com.fanjv.netproxy.core.ui.component.StatusCard
+import com.fanjv.netproxy.core.ui.component.appBarOverscroll
+import com.fanjv.netproxy.core.ui.component.copyText
+import com.fanjv.netproxy.core.ui.component.notifyUser
 import com.fanjv.netproxy.core.ui.component.pageListPadding
+import com.fanjv.netproxy.core.ui.component.pasteText
+import com.fanjv.netproxy.core.ui.component.platformAppIcon
+import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
 import com.fanjv.netproxy.core.ui.component.rememberCommitOnLeave
+import com.fanjv.netproxy.core.ui.component.systemConfirmsCopy
+import com.fanjv.netproxy.core.ui.component.windowControls
+import com.fanjv.netproxy.core.ui.noticeMessage
+import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.apps.data.AppIconCache
+import com.fanjv.netproxy.navigation.Route
+import com.fanjv.netproxy.shared.resources.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import com.fanjv.netproxy.core.ui.component.AppContentCard
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
-import com.fanjv.netproxy.core.ui.component.AppBarButton as IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-import com.fanjv.netproxy.core.ui.component.appBarOverscroll
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 
@@ -185,7 +190,7 @@ fun AppsScreen(
             searchListState.requestScrollToItem(0)
         }
     }
-    val commitOnLeave = rememberCommitOnLeave(viewModel::requestPolicyFlush)
+    val commitOnLeave = rememberCommitOnLeave(Route.Apps, viewModel::requestPolicyFlush)
     val leave: () -> Unit = { commitOnLeave { onBack?.invoke() } }
     PlatformBackHandler(enabled = onBack != null && !searching &&
         (apps.hasPendingPolicy || apps.requiresPolicyReload)) { leave() }
@@ -235,15 +240,13 @@ fun AppsScreen(
             }
         }
     }
-    pending?.let { selected ->
-        AppDialog(show = true, title = stringResource(Res.string.apps_import), onDismissRequest = { pending = null }) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(Res.string.apps_import_confirm, selected.size))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppDialogButton(stringResource(Res.string.common_cancel), modifier = Modifier.weight(1f), onClick = { pending = null })
-                    AppDialogButton(stringResource(Res.string.common_confirm), modifier = Modifier.weight(1f), role = DialogActionRole.Primary,
-                        onClick = { viewModel.replaceSelection(selected); pending = null })
-                }
+    RetainedOverlay(pending) { selected, show, finished ->
+        AppDialog(show, title = stringResource(Res.string.apps_import),
+            summary = stringResource(Res.string.apps_import_confirm, selected.size),
+            onDismissRequest = { pending = null }, onDismissFinished = finished) {
+            AppDialogActions({ pending = null }, enabled = show) {
+                viewModel.replaceSelection(selected)
+                pending = null
             }
         }
     }
@@ -325,7 +328,7 @@ fun AppsScreen(
                         )
                     }
                 },
-                contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
+                contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
             ) { padding ->
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = pageAlpha }
                     .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
@@ -395,6 +398,10 @@ private fun AppItem(
 ) {
     AppContentCard(Modifier.fillMaxWidth()) {
         BasicComponent(
+            modifier = Modifier.semantics(mergeDescendants = true) {
+                role = Role.Checkbox
+                toggleableState = ToggleableState(isProxied)
+            },
             enabled = enabled,
             onClick = onClick.takeIf { enabled },
             startAction = {
@@ -412,21 +419,14 @@ private fun AppItem(
             },
             endActions = {
                 if (app.userId.isNotEmpty() && app.userId != "0") {
-                    StatusTag(
-                        label = stringResource(
-                            Res.string.app_users_label,
-                            app.userId
-                        ),
-                        backgroundColor = colorScheme.secondaryContainer.copy(alpha = 0.8f),
-                        contentColor = colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(end = 12.dp)
-                    )
+                    AppBadge(stringResource(Res.string.app_users_label, app.userId), BadgeTone.NEUTRAL,
+                        Modifier.padding(end = 12.dp))
                 }
                 Checkbox(
                     modifier = Modifier.padding(end = 12.dp),
                     checked = isProxied,
                     enabled = enabled,
-                    onCheckedChange = { onClick() },
+                    onCheckedChange = null,
                 )
             }
         ) {

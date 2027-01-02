@@ -1,24 +1,23 @@
 package com.fanjv.netproxy.core.ui.component
 
-import com.fanjv.netproxy.core.ui.toUiText
-import com.fanjv.netproxy.core.ui.UiText
-import com.fanjv.netproxy.core.ui.resolve
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import com.fanjv.netproxy.core.api.ModuleApiException
 import com.fanjv.netproxy.core.api.ApiConnection
+import com.fanjv.netproxy.core.api.ModuleApiException
+import com.fanjv.netproxy.core.ui.UiText
+import com.fanjv.netproxy.core.ui.resolve
+import com.fanjv.netproxy.core.ui.toUiText
 import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import top.yukonga.miuix.kmp.glass.GlassTextField as TextField
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassTextField as TextField
 
 @Composable
 fun ApiConnectionDialog(
@@ -54,7 +53,31 @@ fun ApiConnectionDialog(
         }
     }
     AppBottomSheet(show, title, dismiss) {
-        Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FormContent(actions = {
+            AppDialogActions(dismiss, stringResource(if (connecting) Res.string.module_connecting else Res.string.api_connect),
+                enabled = show && loaded && !connecting && address.isNotBlank(), cancel = platformSystemLabel("cancel")) {
+                if (connecting) return@AppDialogActions
+                if (!ApiConnection.isValidSecret(secret)) {
+                    error = UiText.SharedResource(Res.string.module_secret_invalid)
+                    return@AppDialogActions
+                }
+                connecting = true
+                error = UiText.Empty
+                request = scope.launch {
+                    try { connect(ApiConnection(address.trim(), secret)); onDismiss() }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (failure: Exception) {
+                        error = when {
+                            failure is IllegalArgumentException -> UiText.SharedResource(invalidAddress)
+                            remote && failure is ModuleApiException && failure.resultCode == "api.connection_failed" ->
+                                UiText.SharedResource(Res.string.web_connection_failed)
+                            else -> failure.toUiText()
+                        }
+                    }
+                    finally { connecting = false; request = null }
+                }
+            }
+        }) {
             if (notice != null) Text(notice)
             Column {
                 TextField(colors = dialogTextFieldColors(field == invalidAddress), value = address, onValueChange = { address = it; error = UiText.Empty },
@@ -72,32 +95,6 @@ fun ApiConnectionDialog(
                 if (secretError) FieldError(error.resolve())
             }
             if (error != UiText.Empty && field != invalidAddress && !secretError) FieldError(error.resolve())
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppDialogButton(platformSystemLabel("cancel"), modifier = Modifier.weight(1f), onClick = dismiss)
-                AppDialogButton(stringResource(if (connecting) Res.string.module_connecting else Res.string.api_connect),
-                    modifier = Modifier.weight(1f), enabled = loaded && !connecting && address.isNotBlank(),
-                    role = DialogActionRole.Primary, onClick = {
-                        if (!ApiConnection.isValidSecret(secret)) {
-                            error = UiText.SharedResource(Res.string.module_secret_invalid)
-                            return@AppDialogButton
-                        }
-                        connecting = true
-                        error = UiText.Empty
-                        request = scope.launch {
-                            try { connect(ApiConnection(address.trim(), secret)); onDismiss() }
-                            catch (cancelled: CancellationException) { throw cancelled }
-                            catch (failure: Exception) {
-                                error = when {
-                                    failure is IllegalArgumentException -> UiText.SharedResource(invalidAddress)
-                                    remote && failure is ModuleApiException && failure.resultCode == "api.connection_failed" ->
-                                        UiText.SharedResource(Res.string.web_connection_failed)
-                                    else -> failure.toUiText()
-                                }
-                            }
-                            finally { connecting = false; request = null }
-                        }
-                    })
-            }
         }
     }
 }

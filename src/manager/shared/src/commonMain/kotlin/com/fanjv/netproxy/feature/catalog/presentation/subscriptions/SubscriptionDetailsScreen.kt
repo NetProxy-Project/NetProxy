@@ -1,25 +1,12 @@
 package com.fanjv.netproxy.feature.catalog.presentation.subscriptions
 
-import com.fanjv.netproxy.core.ui.component.ContentStatus
-import com.fanjv.netproxy.core.ui.formatInterval
-import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.icon.symbol.Share
-import androidx.compose.ui.platform.LocalClipboard
-import com.fanjv.netproxy.core.editor.input.plainTextClipEntry
-import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,48 +16,47 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fanjv.netproxy.shared.resources.*
+import com.fanjv.netproxy.core.editor.input.plainTextClipEntry
 import com.fanjv.netproxy.core.ui.UiText
+import com.fanjv.netproxy.core.ui.component.AppBadge
 import com.fanjv.netproxy.core.ui.component.AppBarButton
 import com.fanjv.netproxy.core.ui.component.AppBottomSheet as OverlayBottomSheet
 import com.fanjv.netproxy.core.ui.component.AppContentCard
+import com.fanjv.netproxy.core.ui.component.AppListPage
 import com.fanjv.netproxy.core.ui.component.AppOverlayList
 import com.fanjv.netproxy.core.ui.component.AppOverlayListDivider
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
-import com.fanjv.netproxy.core.ui.component.AppTopAppBar as TopAppBar
-import com.fanjv.netproxy.core.ui.component.BackIconButton
-import com.fanjv.netproxy.core.ui.component.BlurredBar
+import com.fanjv.netproxy.core.ui.component.BadgeTone
+import com.fanjv.netproxy.core.ui.component.ContentStatus
+import com.fanjv.netproxy.core.ui.component.RetainedOverlay
 import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
-import com.fanjv.netproxy.core.ui.component.StatusTag
 import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
-import com.fanjv.netproxy.core.ui.component.pageListPadding
-import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.formatInterval
 import com.fanjv.netproxy.core.ui.resolve
 import com.fanjv.netproxy.feature.catalog.model.CatalogGroupSummary
 import com.fanjv.netproxy.feature.catalog.model.CatalogNode
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
+import com.fanjv.netproxy.shared.resources.*
+import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /** 资源详情：本地分组与订阅共用摘要和节点列表。 */
 @Composable
@@ -83,9 +69,6 @@ fun SubscriptionDetailsScreen(
     val navigator = LocalNavigator.current
     val clipboard = LocalClipboard.current
     val snackbarHostState = rememberAppSnackbarHostState()
-    val backdrop = rememberBlurBackdrop()
-    val scrollBehavior = MiuixScrollBehavior()
-    val listState = rememberLazyListState()
     var actionNode by remember { mutableStateOf<CatalogNode?>(null) }
 
     LifecycleResumeEffect(id) {
@@ -121,84 +104,59 @@ fun SubscriptionDetailsScreen(
         onConsumed = viewModel::clearNotice
     )
 
-    Scaffold(
-        snackbarHost = { AppSnackbarHost(snackbarHostState) },
-        topBar = {
-            BlurredBar(backdrop) {
-                TopAppBar(
-                    title = stringResource(Res.string.resource_details),
-                    scrollBehavior = scrollBehavior,
-                    isContentScrolled = { listState.canScrollBackward },
-                    navigationIcon = { BackIconButton(onClick = onBack) },
-                    showAlternateActions = state.details?.group?.type == "subscription",
-                    alternateActions = {
-                        AppBarButton(
-                            enabled = state.operation.isEmpty(),
-                            onClick = { viewModel.update(id) },
-                        ) {
-                            Icon(
-                                MiuixIcons.Symbol.Refresh.toImageVector(),
-                                contentDescription = stringResource(Res.string.common_update),
-                            )
-                        }
-                        AppBarButton(onClick = { navigator.push(Route.SubscriptionEdit(id)) }) {
-                            Icon(
-                                MiuixIcons.Symbol.Edit.toImageVector(),
-                                contentDescription = stringResource(Res.string.common_edit),
-                            )
-                        }
-                    },
-                )
+    val details = state.details
+    AppListPage(
+        title = stringResource(Res.string.resource_details), back = onBack,
+        snackbar = { AppSnackbarHost(snackbarHostState) },
+        topPadding = 12.dp, verticalArrangement = Arrangement.spacedBy(12.dp),
+        actions = {
+            if (details?.group?.type == "subscription") {
+                AppBarButton(
+                    enabled = state.operation.isEmpty(),
+                    onClick = { viewModel.update(id) },
+                ) {
+                    Icon(
+                        MiuixIcons.Symbol.Refresh.toImageVector(),
+                        contentDescription = stringResource(Res.string.common_update),
+                    )
+                }
+                AppBarButton(onClick = { navigator.push(Route.SubscriptionEdit(id)) }) {
+                    Icon(
+                        MiuixIcons.Symbol.Edit.toImageVector(),
+                        contentDescription = stringResource(Res.string.common_edit),
+                    )
+                }
             }
         },
-        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)
-    ) { innerPadding ->
-        val details = state.details
+    ) {
         if (details == null) {
-            ContentStatus(innerPadding, stringResource(Res.string.subscriptions_read_failed),
-                loading = state.loading, onRetry = { viewModel.load(id) })
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .scrollEndHaptic()
-                    .overScrollVertical()
-                    .padding(horizontal = 12.dp),
-                contentPadding = innerPadding.pageListPadding(top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                overscrollEffect = null
+            item {
+                ContentStatus(PaddingValues(0.dp), stringResource(Res.string.subscriptions_read_failed),
+                    modifier = Modifier.fillParentMaxHeight(), loading = state.loading, onRetry = { viewModel.load(id) })
+            }
+            return@AppListPage
+        }
+        item {
+            ResourceSummaryCard(details.group)
+        }
+        item {
+            SectionLabel(stringResource(Res.string.subscription_nodes_section, details.nodes.size))
+        }
+        items(details.nodes, key = { it.tag }) { node ->
+            AppContentCard(
+                modifier = Modifier.fillMaxWidth(),
+                onLongPress = { actionNode = node },
             ) {
-                item {
-                    ResourceSummaryCard(details.group)
-                }
-                item {
-                    SectionLabel(stringResource(Res.string.subscription_nodes_section, details.nodes.size))
-                }
-                items(details.nodes, key = { it.tag }) { node ->
-                    AppContentCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        onLongPress = { actionNode = node },
-                    ) {
-                        BasicComponent(
-                            title = node.tag,
-                            summary = "${node.protocol.uppercase()} · ${node.server}" + if (node.port > 0) ":${node.port}" else "",
-                        )
-                    }
-                }
+                BasicComponent(
+                    title = node.tag,
+                    summary = "${node.protocol.uppercase()} · ${node.server}" + if (node.port > 0) ":${node.port}" else "",
+                )
             }
         }
     }
 
-    val selectedNode = actionNode
-    OverlayBottomSheet(
-        show = selectedNode != null,
-        title = selectedNode?.tag.orEmpty(),
-        onDismissRequest = { actionNode = null }
-    ) {
-        if (selectedNode != null) {
+    RetainedOverlay(actionNode) { selectedNode, show, finished ->
+        OverlayBottomSheet(show, selectedNode.tag, { actionNode = null }, onDismissFinished = finished) {
             AppOverlayList(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -257,11 +215,8 @@ private fun ResourceSummaryCard(group: CatalogGroupSummary) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                StatusTag(
-                    label = stringResource(if (isSubscription) Res.string.resource_type_subscription else Res.string.resource_type_local),
-                    backgroundColor = colorScheme.onSurface.copy(alpha = 0.06f),
-                    contentColor = colorScheme.onSurfaceVariantSummary,
-                )
+                AppBadge(stringResource(if (isSubscription) Res.string.resource_type_subscription else Res.string.resource_type_local),
+                    BadgeTone.NEUTRAL)
             }
             Text(
                 text = if (isSubscription && group.autoUpdate) {

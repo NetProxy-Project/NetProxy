@@ -1,12 +1,7 @@
 package com.fanjv.netproxy.feature.catalog.presentation.nodes.edit
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.fanjv.netproxy.core.ui.component.ContentStatus
-import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
-import com.fanjv.netproxy.core.ui.resolve
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,31 +9,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel as nodeEditViewModel
-import com.fanjv.netproxy.shared.resources.*
-import com.fanjv.netproxy.core.ui.component.AppTopAppBar
-import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
-import com.fanjv.netproxy.core.ui.component.BackIconButton
-import com.fanjv.netproxy.core.ui.component.BlurredBar
-import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
-import com.fanjv.netproxy.core.ui.component.pageListPadding
-import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
-import com.fanjv.netproxy.feature.catalog.presentation.nodes.CatalogNodesViewModel
 import com.fanjv.netproxy.core.ui.component.AppBarSaveButton
+import com.fanjv.netproxy.core.ui.component.AppListPage
+import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
+import com.fanjv.netproxy.core.ui.component.ContentStatus
+import com.fanjv.netproxy.core.ui.component.PlatformBackHandler
+import com.fanjv.netproxy.core.ui.component.SnackbarNoticeEffect
+import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
+import com.fanjv.netproxy.core.ui.resolve
+import com.fanjv.netproxy.feature.catalog.presentation.nodes.CatalogNodesViewModel
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.edit.components.ServerConfigSection
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.edit.components.TlsConfigSection
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.edit.components.TransportSection
+import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import org.jetbrains.compose.resources.stringResource
 
 /** sing-box 节点编辑页：按协议编辑出站配置。 */
 @Composable
@@ -47,8 +37,6 @@ fun SingBoxNodeEditScreen(
     nodeRef: String,
     onBack: () -> Unit
 ) {
-    val backdrop = rememberBlurBackdrop()
-    val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = rememberAppSnackbarHostState()
     val state by viewModel.state.collectAsStateWithLifecycle()
     SnackbarNoticeEffect(state.noticeId, state.error.resolve(), true, snackbarHostState, viewModel::clearNotice)
@@ -72,52 +60,34 @@ fun SingBoxNodeEditScreen(
         }
     }
 
-    Scaffold(
-        snackbarHost = { AppSnackbarHost(snackbarHostState) },
-        topBar = {
-            BlurredBar(backdrop) {
-                AppTopAppBar(
-                    title = stringResource(Res.string.edit_node),
-                    scrollBehavior = scrollBehavior,
-                    isContentScrolled = { list.canScrollBackward },
-                    navigationIcon = { BackIconButton(onClick = onBack) },
-                    actions = {
-                        AppBarSaveButton(enabled = nodeDraft != null && state.operation.isEmpty()) {
-                            if (draft.tag.isBlank() || draft.server.isBlank() || !draft.hasServerPort) {
-                                validate = true
-                                list.requestScrollToItem(0)
-                                return@AppBarSaveButton
-                            }
-                            val snapshot = editor.draft.value ?: return@AppBarSaveButton
-                            viewModel.saveNodeConfigContent(nodeRef, snapshot.toJson().toString()) { success ->
-                                if (success && editor.draft.value == snapshot) onBack()
-                            }
-                        }
-                    }
-                )
+    PlatformBackHandler(state.operation.isNotEmpty()) {}
+    AppListPage(
+        title = stringResource(Res.string.edit_node),
+        back = { if (state.operation.isEmpty()) onBack() }, form = true, listState = list,
+        snackbar = { AppSnackbarHost(snackbarHostState) },
+        actions = {
+            AppBarSaveButton(enabled = nodeDraft != null && state.operation.isEmpty()) {
+                if (draft.tag.isBlank() || draft.server.isBlank() || !draft.hasServerPort) {
+                    validate = true
+                    list.requestScrollToItem(0)
+                    return@AppBarSaveButton
+                }
+                val snapshot = editor.draft.value ?: return@AppBarSaveButton
+                viewModel.saveNodeConfigContent(nodeRef, snapshot.toJson().toString()) { success ->
+                    if (success && editor.draft.value == snapshot) onBack()
+                }
             }
         }
-    ) { innerPadding ->
+    ) {
         if (nodeDraft == null) {
-            ContentStatus(innerPadding, stringResource(Res.string.nodes_edit_read_failed),
-                loading = !failed, onRetry = { failed = false })
-            return@Scaffold
-        }
-        Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
-            LazyColumn(
-                state = list,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .scrollEndHaptic()
-                    .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = innerPadding.pageListPadding(),
-                overscrollEffect = null
-            ) {
-                item { ServerConfigSection(draft, editor::update, validate) }
-                item { TransportSection(draft, editor::update) }
-                item { TlsConfigSection(draft, editor::update) }
+            item {
+                ContentStatus(PaddingValues(0.dp), stringResource(Res.string.nodes_edit_read_failed),
+                    modifier = Modifier.fillParentMaxHeight(), loading = !failed, onRetry = { failed = false })
             }
+            return@AppListPage
         }
+        item { ServerConfigSection(draft, editor::update, validate) }
+        item { TransportSection(draft, editor::update) }
+        item { TlsConfigSection(draft, editor::update) }
     }
 }

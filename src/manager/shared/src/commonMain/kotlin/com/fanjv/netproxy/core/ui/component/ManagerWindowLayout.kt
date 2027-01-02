@@ -13,17 +13,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -69,10 +70,11 @@ internal fun classifyManagerWindow(width: Dp, height: Dp): ManagerWindow = when 
 }
 
 @Composable
-fun managerWindow(): ManagerWindow {
-    val size = LocalWindowInfo.current.containerSize
-    return with(LocalDensity.current) { classifyManagerWindow(size.width.toDp(), size.height.toDp()) }
-}
+internal fun managerWindow(density: Density): ManagerWindow =
+    density.managerWindow(LocalWindowInfo.current.containerSize)
+
+internal fun Density.managerWindow(size: IntSize): ManagerWindow =
+    classifyManagerWindow(size.width.toDp(), size.height.toDp())
 
 @Composable
 internal fun List<AppDestination>.glassNavigationItems() = map { destination ->

@@ -3,7 +3,6 @@ package com.fanjv.netproxy.feature.routing.presentation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,8 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.fanjv.netproxy.core.ui.component.AppDialogButton
-import com.fanjv.netproxy.core.ui.component.DialogActionRole
+import com.fanjv.netproxy.core.ui.component.AppDialogActions
 import com.fanjv.netproxy.core.ui.component.PickerStatus
 import com.fanjv.netproxy.core.ui.component.StatusMessage
 import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
@@ -111,12 +109,8 @@ internal fun RoutingAppPicker(
         }
         Text(stringResource(Res.string.routing_apps_scope),
             style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppDialogButton(stringResource(Res.string.common_cancel), onCancel, Modifier.weight(1f))
-            AppDialogButton(
-                stringResource(Res.string.common_done), { onDone(selection.joinToString("\n")) },
-                Modifier.weight(1f), enabled = selection != initialSelection, role = DialogActionRole.Primary,
-            )
+        AppDialogActions(onCancel, stringResource(Res.string.common_done), enabled = selection != initialSelection) {
+            onDone(selection.joinToString("\n"))
         }
     }
 }

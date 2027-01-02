@@ -51,26 +51,33 @@ fun LazyListScope.groupedCardItems(
     outerBottomPadding: Dp = 0.dp,
     outerHorizontalPadding: Dp = 0.dp,
     insidePadding: PaddingValues = PaddingValues(0.dp),
-) {
-    if (items.isEmpty()) return
-    val lastIndex = items.lastIndex
+) = groupedCardRows(
+    items.size, { "$keyPrefix:${items[it].key}" },
+    outerTopPadding, outerBottomPadding, outerHorizontalPadding, insidePadding,
+) { index -> items[index].content(this) }
 
-    items.forEachIndexed { index, cardItem ->
-        item(key = "$keyPrefix:${cardItem.key}", contentType = "card_segment") {
-            CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSurfaceContainer) {
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(
-                            start = outerHorizontalPadding,
-                            end = outerHorizontalPadding,
-                            top = if (index == 0) outerTopPadding else 0.dp,
-                            bottom = if (index == lastIndex) outerBottomPadding else 0.dp,
-                        )
-                        .segmentSurface(index == 0, index == lastIndex)
-                        .padding(insidePadding),
-                    content = cardItem.content,
-                )
-            }
+internal fun LazyListScope.groupedCardRows(
+    count: Int, key: (Int) -> String,
+    outerTopPadding: Dp = 0.dp,
+    outerBottomPadding: Dp = 0.dp,
+    outerHorizontalPadding: Dp = 0.dp,
+    insidePadding: PaddingValues = PaddingValues(0.dp),
+    content: @Composable ColumnScope.(Int) -> Unit,
+) {
+    val lastIndex = count - 1
+    items(count, key = key, contentType = { "card_segment" }) { index ->
+        CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSurfaceContainer) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(
+                        start = outerHorizontalPadding,
+                        end = outerHorizontalPadding,
+                        top = if (index == 0) outerTopPadding else 0.dp,
+                        bottom = if (index == lastIndex) outerBottomPadding else 0.dp,
+                    )
+                    .segmentSurface(index == 0, index == lastIndex)
+                    .padding(insidePadding),
+            ) { content(index) }
         }
     }
 }
@@ -84,6 +91,13 @@ fun LazyListScope.groupedCardSection(
     titleTopPadding: Dp = 20.dp,
     outerBottomPadding: Dp = 0.dp,
 ) {
+    cardSectionTitle(keyPrefix, title, titleTopPadding)
+    groupedCardItems(keyPrefix, items, outerBottomPadding = outerBottomPadding)
+}
+
+internal fun LazyListScope.cardSectionTitle(
+    keyPrefix: String, title: @Composable () -> String, titleTopPadding: Dp = 20.dp,
+) {
     item(key = "$keyPrefix:title", contentType = "section_title") {
         SmallTitle(
             text = title(),
@@ -95,9 +109,4 @@ fun LazyListScope.groupedCardSection(
             ),
         )
     }
-    groupedCardItems(
-        keyPrefix = keyPrefix,
-        items = items,
-        outerBottomPadding = outerBottomPadding,
-    )
 }

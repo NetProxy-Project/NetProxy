@@ -1,7 +1,5 @@
 package com.fanjv.netproxy.feature.settings.presentation
 
-import org.jetbrains.compose.resources.getString
-import com.fanjv.netproxy.core.ui.noticeMessage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
@@ -15,11 +13,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fanjv.netproxy.core.ui.component.*
+import com.fanjv.netproxy.core.ui.noticeMessage
 import com.fanjv.netproxy.feature.routing.model.Tailnet
 import com.fanjv.netproxy.shared.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -81,14 +81,14 @@ internal fun TailscaleScreen(model: TailscaleViewModel, back: () -> Unit) {
     }
     LaunchedEffect(model) { run(model::load) }
     val title = stringResource(Res.string.tailnet_title)
-    SettingsList(title, back, { AppSnackbarHost(snackbar) },
+    AppListPage(title, back, { AppSnackbarHost(snackbar) },
         verticalArrangement = if (current == null || (showDetails && status == null)) CenterListNotice else Arrangement.Top) {
             if (current == null) {
                 item("status") {
                     StatusMessage(if (failed) stringResource(Res.string.tailnet_unavailable) else null,
                         onRetry = { run(model::load) })
                 }
-                return@SettingsList
+                return@AppListPage
             }
             groupedCardSection("tailnet", { stringResource(Res.string.settings_section_general) }, buildList {
             add(CardItem("enabled") {
@@ -121,7 +121,7 @@ internal fun TailscaleScreen(model: TailscaleViewModel, back: () -> Unit) {
                 })
             }
         }, titleTopPadding = firstSectionTitleTopPadding)
-        if (!showDetails) return@SettingsList
+        if (!showDetails) return@AppListPage
         if (status == null) {
             item("tailnet:loading") {
                 Row(
@@ -134,7 +134,7 @@ internal fun TailscaleScreen(model: TailscaleViewModel, back: () -> Unit) {
                         color = colorScheme.onSurfaceVariantSummary)
                 }
             }
-            return@SettingsList
+            return@AppListPage
         }
         val control = CardItem("control") {
             ArrowPreference(title = stringResource(Res.string.tailnet_control),
@@ -197,20 +197,22 @@ internal fun TailscaleScreen(model: TailscaleViewModel, back: () -> Unit) {
             }), outerTopPadding = 12.dp)
         }
     }
-    editor?.let { field ->
-        if (current != null) TailnetInput(field, current, { editor = null }) { value ->
-            editor = null
-            run {
-                when (field) {
-                    TailnetField.Hostname -> model.change(true, current.acceptRoutes, value)
-                    TailnetField.Control -> model.change(true, current.acceptRoutes, control = value)
-                    TailnetField.Key -> model.session(true, value)
+    RetainedOverlay(editor) { field, show, finished ->
+        if (current != null) AppBottomSheet(show, stringResource(field.title), { editor = null }, onDismissFinished = finished) {
+            TailnetInput(field, current, { editor = null }) { value ->
+                editor = null
+                run {
+                    when (field) {
+                        TailnetField.Hostname -> model.change(true, current.acceptRoutes, value)
+                        TailnetField.Control -> model.change(true, current.acceptRoutes, control = value)
+                        TailnetField.Key -> model.session(true, value)
+                    }
                 }
             }
         }
     }
-    device?.let { peer ->
-        AppBottomSheet(true, stringResource(Res.string.tailnet_device_details), { device = null }) {
+    RetainedOverlay(device) { peer, show, finished ->
+        AppBottomSheet(show, stringResource(Res.string.tailnet_device_details), { device = null }, onDismissFinished = finished) {
             AppContentCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 for (address in (peer.ips + peer.dns).filter(String::isNotBlank)) {
                     BasicComponent(title = address,
@@ -225,14 +227,11 @@ internal fun TailscaleScreen(model: TailscaleViewModel, back: () -> Unit) {
             }
         }
     }
-    if (logout) AppDialog(true, stringResource(Res.string.tailnet_logout), stringResource(Res.string.tailnet_logout_hint),
+    AppDialog(logout, stringResource(Res.string.tailnet_logout), stringResource(Res.string.tailnet_logout_hint),
         onDismissRequest = { logout = false }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppDialogButton(stringResource(Res.string.common_cancel), { logout = false }, Modifier.weight(1f))
-            AppDialogButton(stringResource(Res.string.common_confirm), {
-                logout = false
-                run { model.session(false) }
-            }, Modifier.weight(1f), role = DialogActionRole.Destructive)
+        AppDialogActions({ logout = false }, enabled = logout, role = DialogActionRole.Destructive) {
+            logout = false
+            run { model.session(false) }
         }
     }
 }
@@ -257,22 +256,17 @@ private fun TailnetInput(field: TailnetField, current: Tailnet, dismiss: () -> U
         TailnetField.Control -> "https://hs.example.com"
         TailnetField.Key -> current.controlUrl.ifEmpty { "tskey-auth-…" }
     }
-    AppBottomSheet(true, stringResource(field.title), dismiss) {
-        Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(),
-                label = label,
-                colors = dialogTextFieldColors(!valid && value.isNotEmpty()), singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = field.keyboard),
-                visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
-            if (!valid && value.isNotEmpty()) FieldError(stringResource(field.hint))
-            else Text(stringResource(field.hint),
-                style = textStyles.footnote1, color = colorScheme.onSurfaceVariantSummary)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppDialogButton(stringResource(Res.string.common_cancel), dismiss, Modifier.weight(1f))
-                AppDialogButton(stringResource(Res.string.common_confirm), { submit(value) }, Modifier.weight(1f),
-                    role = DialogActionRole.Primary, enabled = valid && value != initial)
-            }
-        }
+    FormContent(actions = {
+        AppDialogActions(dismiss, enabled = valid && value != initial) { submit(value) }
+    }) {
+        GlassTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(),
+            label = label,
+            colors = dialogTextFieldColors(!valid && value.isNotEmpty()), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = field.keyboard),
+            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
+        if (!valid && value.isNotEmpty()) FieldError(stringResource(field.hint))
+        else Text(stringResource(field.hint),
+            style = textStyles.footnote1, color = colorScheme.onSurfaceVariantSummary)
     }
 }
 

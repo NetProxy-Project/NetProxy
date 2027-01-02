@@ -1,7 +1,5 @@
 package com.fanjv.netproxy
 
-import com.fanjv.netproxy.core.ui.component.notifyUser
-import com.fanjv.netproxy.core.ui.noticeMessage
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -9,10 +7,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -28,28 +26,33 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.fanjv.netproxy.core.api.ApiConnection
+import com.fanjv.netproxy.core.config.ManagerPreferences
 import com.fanjv.netproxy.core.config.ReleaseInstaller
 import com.fanjv.netproxy.core.di.NetProxyViewModelFactory
 import com.fanjv.netproxy.core.module.HostAccessViewModel
+import com.fanjv.netproxy.core.ui.component.ApiConnectionDialog
 import com.fanjv.netproxy.core.ui.component.AppSnackbarHost
 import com.fanjv.netproxy.core.ui.component.ContentStatus
-import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
+import com.fanjv.netproxy.core.ui.component.HostPage
+import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
 import com.fanjv.netproxy.core.ui.component.LocalManagerBackdrop
 import com.fanjv.netproxy.core.ui.component.LocalManagerWindow
-import com.fanjv.netproxy.core.ui.component.LocalHostAvailability
 import com.fanjv.netproxy.core.ui.component.LocalPrimaryTitleAlpha
 import com.fanjv.netproxy.core.ui.component.ManagerPageFrame
 import com.fanjv.netproxy.core.ui.component.ManagerReadablePane
 import com.fanjv.netproxy.core.ui.component.ManagerWindowLayout
 import com.fanjv.netproxy.core.ui.component.WindowChrome
-import com.fanjv.netproxy.core.ui.component.ApiConnectionDialog
-import com.fanjv.netproxy.core.ui.component.HostPage
 import com.fanjv.netproxy.core.ui.component.managerWindow
+import com.fanjv.netproxy.core.ui.component.notifyUser
+import com.fanjv.netproxy.core.ui.component.rememberAppSnackbarHostState
 import com.fanjv.netproxy.core.ui.component.rememberBlurBackdrop
+import com.fanjv.netproxy.core.ui.noticeMessage
 import com.fanjv.netproxy.core.ui.theme.AppThemeDefaults
 import com.fanjv.netproxy.core.ui.theme.NetProxyTheme
 import com.fanjv.netproxy.feature.about.presentation.AboutScreenActions
 import com.fanjv.netproxy.feature.about.presentation.AboutScreenMiuix
+import com.fanjv.netproxy.feature.activity.presentation.RequestsScreen
+import com.fanjv.netproxy.feature.activity.presentation.UsageScreen
 import com.fanjv.netproxy.feature.apps.presentation.AppsScreen
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.CatalogNodesViewModel
 import com.fanjv.netproxy.feature.catalog.presentation.nodes.edit.SingBoxNodeEditScreen
@@ -62,26 +65,23 @@ import com.fanjv.netproxy.feature.inbound.presentation.InboundSettingsScreen
 import com.fanjv.netproxy.feature.kernel.editor.SingBoxJsonEditScreen
 import com.fanjv.netproxy.feature.kernel.presentation.SingBoxKernelSettingsScreen
 import com.fanjv.netproxy.feature.logs.presentation.LogReportActions
-import com.fanjv.netproxy.feature.activity.presentation.RequestsScreen
-import com.fanjv.netproxy.feature.activity.presentation.UsageScreen
 import com.fanjv.netproxy.feature.logs.presentation.LogsScreen
-import com.fanjv.netproxy.core.config.ManagerPreferences
-import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorScreen
 import com.fanjv.netproxy.feature.proxy.presentation.ChainScreen
+import com.fanjv.netproxy.feature.proxy.presentation.PolicyGroupEditorScreen
 import com.fanjv.netproxy.feature.proxy.presentation.PolicyScreen
 import com.fanjv.netproxy.feature.routing.presentation.RoutingRulesScreen
 import com.fanjv.netproxy.feature.settings.presentation.AdvancedSettingsScreen
-import com.fanjv.netproxy.feature.settings.presentation.NetworkMatchingScreen
-import com.fanjv.netproxy.feature.settings.presentation.TailscaleScreen
-import com.fanjv.netproxy.feature.settings.presentation.SettingsScreen
 import com.fanjv.netproxy.feature.settings.presentation.ModuleSettingsScreen
+import com.fanjv.netproxy.feature.settings.presentation.NetworkMatchingScreen
+import com.fanjv.netproxy.feature.settings.presentation.SettingsScreen
+import com.fanjv.netproxy.feature.settings.presentation.TailscaleScreen
 import com.fanjv.netproxy.feature.theme.presentation.ThemeControls
 import com.fanjv.netproxy.feature.theme.presentation.ThemeSettingsScreen
 import com.fanjv.netproxy.navigation.AppDestination
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.MainPagerState
-import com.fanjv.netproxy.navigation.Navigator
 import com.fanjv.netproxy.navigation.ManagerHomePager
+import com.fanjv.netproxy.navigation.Navigator
 import com.fanjv.netproxy.navigation.Route
 import com.fanjv.netproxy.navigation.SidebarExitHandler
 import com.fanjv.netproxy.navigation.mainDestinations
@@ -130,8 +130,8 @@ fun NetProxyApp(
 ) {
     val theme by appearance.state.collectAsStateWithLifecycle()
     val system = LocalDensity.current
-    val layout = managerWindow()
     val density = remember(system, theme.pageScale) { Density(system.density * theme.pageScale, system.fontScale) }
+    val layout = managerWindow(density)
     val availability by access.state.collectAsStateWithLifecycle()
     var reconnect by rememberSaveable { mutableStateOf(false) }
     var pendingConnection by remember { mutableStateOf<ApiConnection?>(null) }

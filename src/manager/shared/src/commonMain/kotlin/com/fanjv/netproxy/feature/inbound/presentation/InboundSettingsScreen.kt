@@ -1,12 +1,7 @@
 package com.fanjv.netproxy.feature.inbound.presentation
 
-import com.fanjv.netproxy.core.ui.errorResource
-import com.fanjv.netproxy.core.ui.component.PlatformBackHandler
-import com.fanjv.netproxy.core.ui.component.platformSystemLabel
-import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -15,39 +10,34 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fanjv.netproxy.shared.resources.*
-import com.fanjv.netproxy.core.ui.component.AppDialogButton
-import com.fanjv.netproxy.core.ui.component.DialogActionRole
-import com.fanjv.netproxy.core.ui.component.dialogTextFieldColors
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import com.fanjv.netproxy.core.ui.component.*
+import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
+import com.fanjv.netproxy.core.ui.component.AppDropdown as OverlayDropdownPreference
+import com.fanjv.netproxy.core.ui.errorResource
 import com.fanjv.netproxy.feature.inbound.data.*
 import com.fanjv.netproxy.navigation.LocalNavigator
 import com.fanjv.netproxy.navigation.Route
+import com.fanjv.netproxy.shared.resources.*
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import com.fanjv.netproxy.core.ui.component.AppDialog as OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
-import com.fanjv.netproxy.core.ui.component.AppDropdown as OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private enum class InputKind { Text, List, Ports, Number, Duration, Cidr, RuleSet, Interface, Mac }
 private data class FieldEdit(
@@ -71,9 +61,6 @@ fun InboundSettingsScreen(
     val tunOnly = capabilities?.tunOnly == true
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    val scrollBehavior = MiuixScrollBehavior()
-    val listState = rememberLazyListState()
-    val backdrop = rememberBlurBackdrop()
     var editing by remember { mutableStateOf<FieldEdit?>(null) }
     var showField by remember { mutableStateOf(false) }
     var showDraft by remember { mutableStateOf(false) }
@@ -87,7 +74,7 @@ fun InboundSettingsScreen(
             applyingField = state.applyingField
         }
     }
-    val commitOnLeave = rememberCommitOnLeave(viewModel::requestFlush)
+    val commitOnLeave = rememberCommitOnLeave(Route.InboundSettings, viewModel::requestFlush)
     val commitAction = rememberCommitAction(viewModel::flush)
     val leave: () -> Unit = { commitOnLeave(onBack) }
     PlatformBackHandler(enabled = !showField && state.pendingBackend == null && !showDraft &&
@@ -111,119 +98,97 @@ fun InboundSettingsScreen(
                 onClick = { commitAction { navigator.push(Route.JsonEdit("inbound")) } })
         ))),
     ) { moreButton ->
-    Scaffold(
-        topBar = {
-            BlurredBar(backdrop) {
-                AppTopAppBar(
-                    title = stringResource(Res.string.inbound_settings),
-                    scrollBehavior = scrollBehavior,
-                    isContentScrolled = { listState.canScrollBackward },
-                    navigationIcon = { BackIconButton(onClick = leave) },
-                    actions = {
-                        if (applyingField == "restart") {
-                            CircularProgressIndicator(Modifier.padding(end = 8.dp), size = 20.dp, strokeWidth = 2.dp)
-                        }
-                        moreButton()
-                    }
+        AppListPage(stringResource(Res.string.inbound_settings), leave, actions = {
+            if (applyingField == "restart") AppBarSavingIndicator()
+            moreButton()
+        }) {
+            if (state.snapshot == null && !state.hasPendingChanges) {
+                item { ContentStatus(PaddingValues(0.dp), stringResource(Res.string.inbound_read_failed),
+                    modifier = Modifier.fillParentMaxHeight(), loading = state.isInitialLoading, onRetry = viewModel::refresh) }
+                return@AppListPage
+            }
+            val showIssue = state.requiresReload || state.error.isNotBlank() || state.errorCode.isNotBlank()
+            if (showIssue) item("error") {
+                val pendingSwitch = state.errorCode == "inbound.restart_required"
+                val error = state.errorCode.errorResource()?.let { stringResource(it) } ?: state.error
+                val reload = if (state.requiresReload) stringResource(
+                    if (state.hasPendingChanges) Res.string.routing_reload_draft else Res.string.inbound_reload
+                ) else null
+                StatusCard(
+                    title = if (pendingSwitch) stringResource(Res.string.inbound_switch_pending)
+                        else error.ifBlank { stringResource(Res.string.inbound_read_failed) },
+                    modifier = Modifier.padding(top = 12.dp),
+                    summary = if (pendingSwitch) listOfNotNull(error, reload).joinToString("\n") else reload,
+                    onClick = if (state.requiresReload) viewModel::discardAndReload else null,
+                    informational = pendingSwitch,
                 )
             }
-        },
-    ) { padding ->
-        Box(Modifier.then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
-            if (state.snapshot == null && !state.hasPendingChanges) {
-                ContentStatus(padding, stringResource(Res.string.inbound_read_failed), loading = state.isInitialLoading,
-                    onRetry = viewModel::refresh)
-            } else LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxHeight().scrollEndHaptic().overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection).padding(horizontal = 12.dp),
-                contentPadding = padding.pageListPadding(),
-                overscrollEffect = null
-            ) {
-                val showIssue = state.requiresReload || state.error.isNotBlank() || state.errorCode.isNotBlank()
-                if (showIssue) item("error") {
-                    val pendingSwitch = state.errorCode == "inbound.restart_required"
-                    val error = state.errorCode.errorResource()?.let { stringResource(it) } ?: state.error
-                    val reload = if (state.requiresReload) stringResource(
-                        if (state.hasPendingChanges) Res.string.routing_reload_draft else Res.string.inbound_reload
-                    ) else null
-                    StatusCard(
-                        title = if (pendingSwitch) stringResource(Res.string.inbound_switch_pending)
-                            else error.ifBlank { stringResource(Res.string.inbound_read_failed) },
-                        modifier = Modifier.padding(top = 12.dp),
-                        summary = if (pendingSwitch) listOfNotNull(error, reload).joinToString("\n") else reload,
-                        onClick = if (state.requiresReload) viewModel::discardAndReload else null,
-                        informational = pendingSwitch,
-                    )
+            if (state.canReviewDraft) groupedCardItems("draft", listOf(
+                CardItem("review") {
+                    ArrowPreference(title = stringResource(Res.string.inbound_draft),
+                        summary = stringResource(Res.string.inbound_draft_hint), onClick = {
+                            reviewingDraft = state.draftForReview()
+                            showDraft = true
+                        })
                 }
-                if (state.canReviewDraft) groupedCardItems("draft", listOf(
-                    CardItem("review") {
-                        ArrowPreference(title = stringResource(Res.string.inbound_draft),
-                            summary = stringResource(Res.string.inbound_draft_hint), onClick = {
-                                reviewingDraft = state.draftForReview()
-                                showDraft = true
-                            })
+            ), outerTopPadding = if (showIssue) 10.dp else 12.dp)
+            if (state.snapshot != null) {
+                groupedCardSection("general", { stringResource(Res.string.inbound_general) }, (listOfNotNull(
+                    CardItem("backend") {
+                        val modes = capabilities?.inboundBackends?.takeIf { it.isNotEmpty() } ?: listOf("ebpf", "tun", "none")
+                        OverlayDropdownPreference(
+                            title = stringResource(Res.string.inbound_backend),
+                            items = modes.map { when (it) {
+                                "tun" -> "TUN"
+                                "ebpf" -> "eBPF"
+                                else -> stringResource(Res.string.proxy_mode_off)
+                            } },
+                            selectedIndex = modes.indexOf(state.backend),
+                            enabled = enabled,
+                            onSelectedIndexChange = { viewModel.requestBackend(modes[it]) }
+                        )
+                    },
+                    if (state.backend == "none" || capabilities?.appProxy != true) null else CardItem("root_policy") {
+                        val policies = listOf("default", "include", "exclude")
+                        OverlayDropdownPreference(
+                            title = stringResource(Res.string.inbound_root_processes),
+                            items = listOf(stringResource(Res.string.inbound_root_default),
+                                stringResource(Res.string.inbound_root_include), stringResource(Res.string.inbound_root_exclude)),
+                            selectedIndex = policies.indexOf(state.snapshot!!.rootPolicy),
+                            enabled = enabled,
+                            onSelectedIndexChange = { viewModel.setRootPolicy(policies[it]) }
+                        )
+                    },
+                    if (state.backend == "none" || (capabilities?.appProxy != true && capabilities?.processProxy != true)) null else CardItem("apps") {
+                        ArrowPreference(
+                            title = stringResource(Res.string.proxy_apps),
+                            enabled = enabled,
+                            onClick = { if (state.editable) commitAction { navigator.push(Route.Apps) } }
+                        )
                     }
-                ), outerTopPadding = if (showIssue) 10.dp else 12.dp)
-                if (state.snapshot != null) {
-                    groupedCardSection("general", { stringResource(Res.string.inbound_general) }, (listOfNotNull(
-                        CardItem("backend") {
-                            val modes = capabilities?.inboundBackends?.takeIf { it.isNotEmpty() } ?: listOf("ebpf", "tun", "none")
-                            OverlayDropdownPreference(
-                                title = stringResource(Res.string.inbound_backend),
-                                items = modes.map { when (it) {
-                                    "tun" -> "TUN"
-                                    "ebpf" -> "eBPF"
-                                    else -> stringResource(Res.string.proxy_mode_off)
-                                } },
-                                selectedIndex = modes.indexOf(state.backend),
-                                enabled = enabled,
-                                onSelectedIndexChange = { viewModel.requestBackend(modes[it]) }
-                            )
-                        },
-                        if (state.backend == "none" || capabilities?.appProxy != true) null else CardItem("root_policy") {
-                            val policies = listOf("default", "include", "exclude")
-                            OverlayDropdownPreference(
-                                title = stringResource(Res.string.inbound_root_processes),
-                                items = listOf(stringResource(Res.string.inbound_root_default),
-                                    stringResource(Res.string.inbound_root_include), stringResource(Res.string.inbound_root_exclude)),
-                                selectedIndex = policies.indexOf(state.snapshot!!.rootPolicy),
-                                enabled = enabled,
-                                onSelectedIndexChange = { viewModel.setRootPolicy(policies[it]) }
-                            )
-                        },
-                        if (state.backend == "none" || (capabilities?.appProxy != true && capabilities?.processProxy != true)) null else CardItem("apps") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.proxy_apps),
-                                enabled = enabled,
-                                onClick = { if (state.editable) commitAction { navigator.push(Route.Apps) } }
-                            )
-                        }
-                    ) + if (state.snapshot?.status?.requiresBackendSwitch(state.backend) == true) listOf(
-                        CardItem("apply_backend") {
-                            ArrowPreference(
-                                title = stringResource(Res.string.inbound_apply_backend),
-                                summary = stringResource(Res.string.inbound_restart_required),
-                                enabled = enabled,
-                                onClick = { viewModel.requestBackend(state.backend) }
-                            )
-                        }
-                    ) else emptyList()).withProgress(applyingField), titleTopPadding =
-                        if (showIssue) 20.dp else firstSectionTitleTopPadding)
-                    mixedSection(state, viewModel, capabilities?.systemProxy == true)
-                    if (!tunOnly && state.backend == "ebpf") {
-                        ebpfForm(state.native, enabled, applyingField, viewModel, ::openField)
-                    } else if (state.backend == "tun") {
-                        tunForm(state.native, enabled, applyingField, capabilities?.tunFields, viewModel, ::openField)
+                ) + if (state.snapshot?.status?.requiresBackendSwitch(state.backend) == true) listOf(
+                    CardItem("apply_backend") {
+                        ArrowPreference(
+                            title = stringResource(Res.string.inbound_apply_backend),
+                            summary = stringResource(Res.string.inbound_restart_required),
+                            enabled = enabled,
+                            onClick = { viewModel.requestBackend(state.backend) }
+                        )
                     }
-                    if (state.choicesError && state.backend != "none") item("choices_error") {
-                        StatusCard(stringResource(Res.string.inbound_choices_failed), Modifier.padding(top = 12.dp),
-                            summary = stringResource(Res.string.inbound_choices_hint))
-                    }
+                ) else emptyList()).withProgress(applyingField), titleTopPadding =
+                    if (showIssue) 20.dp else firstSectionTitleTopPadding)
+                mixedSection(state, viewModel, capabilities?.systemProxy == true)
+                if (!tunOnly && state.backend == "ebpf") {
+                    ebpfForm(state.native, enabled, applyingField, viewModel, ::openField)
+                } else if (state.backend == "tun") {
+                    tunForm(state.native, enabled, applyingField, capabilities?.tunFields, viewModel, ::openField)
+                }
+                if (state.choicesError && state.backend != "none") item("choices_error") {
+                    StatusCard(stringResource(Res.string.inbound_choices_failed), Modifier.padding(top = 12.dp),
+                        summary = stringResource(Res.string.inbound_choices_hint))
                 }
             }
         }
-    }
     }
     editing?.let { field ->
         FieldDialog(field, state, show = showField, canSave = state.editable,
@@ -266,8 +231,8 @@ fun InboundSettingsScreen(
     OverlayDialog(show = state.pendingBackend != null,
         title = stringResource(Res.string.inbound_switch_title), summary = stringResource(Res.string.inbound_switch_warning),
         onDismissRequest = viewModel::cancelBackendSwitch) {
-        DialogButtons(viewModel::cancelBackendSwitch, confirmLabel = stringResource(Res.string.common_confirm),
-            confirm = viewModel::confirmBackendSwitch)
+        AppDialogActions(viewModel::cancelBackendSwitch, cancel = platformSystemLabel("cancel"),
+            onConfirm = viewModel::confirmBackendSwitch)
     }
     OverlayDialog(show = state.diagnostic != null, title = stringResource(Res.string.ebpf_diagnostics),
         onDismissRequest = viewModel::dismissDiagnostic) {
@@ -523,8 +488,8 @@ private fun FieldDialog(field: FieldEdit, state: InboundUiState, show: Boolean, 
                     }
                 }
                 if (invalid) FieldError(stringResource(Res.string.inbound_invalid_value), Modifier.padding(horizontal = 24.dp))
-                DialogButtons(onDismiss, enabled = canSave, modifier = Modifier.padding(horizontal = 24.dp),
-                    confirmLabel = stringResource(Res.string.save_text)) {
+                AppDialogActions(onDismiss, enabled = canSave, modifier = Modifier.padding(horizontal = 24.dp),
+                    cancel = platformSystemLabel("cancel"), confirm = stringResource(Res.string.save_text)) {
                     val entries = listInput.entries().let { values ->
                         if (field.kind in setOf(InputKind.Ports, InputKind.Cidr, InputKind.Mac) || field.path.endsWith("bypass_port_range")) {
                             values.map(String::trim).filter(String::isNotEmpty).distinct()
@@ -542,15 +507,5 @@ private fun FieldDialog(field: FieldEdit, state: InboundUiState, show: Boolean, 
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DialogButtons(cancel: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier,
-    confirmLabel: String, confirm: () -> Unit) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        AppDialogButton(platformSystemLabel("cancel"), onClick = cancel, modifier = Modifier.weight(1f))
-        AppDialogButton(confirmLabel, onClick = confirm, modifier = Modifier.weight(1f),
-            enabled = enabled, role = DialogActionRole.Primary)
     }
 }
